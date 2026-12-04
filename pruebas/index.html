@@ -923,6 +923,16 @@ const M = {
   toolBody:new THREE.MeshPhysicalMaterial({color:0x2a2d31, roughness:.45, clearcoat:.3, clearcoatRoughness:.35}),
   polSteel:new THREE.MeshStandardMaterial({color:0xc4c8cc, metalness:1, roughness:.18, envMapIntensity:1.2}),
   toolAccent:new THREE.MeshPhysicalMaterial({color:0xd8b41e, roughness:.42, clearcoat:.4, clearcoatRoughness:.3}),
+  roomDark:new THREE.MeshStandardMaterial({color:0x2a2724, roughness:1}),
+  roomWarm:new THREE.MeshStandardMaterial({color:0x8a7a66, roughness:1, emissive:0x3a2c1c, emissiveIntensity:.8}),
+  persianaBox:new THREE.MeshStandardMaterial({color:0xd8d5cf, roughness:.6}),
+  paintWhite:new THREE.MeshStandardMaterial({color:0xe9e5dc, roughness:.92, envMapIntensity:.35}),
+  soil:new THREE.MeshStandardMaterial({color:0x3d3127, roughness:1}),
+  bark:new THREE.MeshStandardMaterial({color:0x4b3b2d, roughness:.95}),
+  leaves:new THREE.MeshStandardMaterial({color:0xffffff, roughness:.85, flatShading:true}),
+  numPlate:new THREE.MeshStandardMaterial({color:0x1f3d6b, roughness:.4, metalness:.2}),
+  awning:(()=>{ const c=document.createElement('canvas'); c.width=256; c.height=64; const g=c.getContext('2d'); for(let x=0;x<256;x+=32){ g.fillStyle=(x/32)%2?'#efe9dc':'#2f6b4a'; g.fillRect(x,0,32,64); }
+    const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=THREE.RepeatWrapping; t.repeat.set(4,1); return new THREE.MeshStandardMaterial({map:t,roughness:.85,side:THREE.DoubleSide}); })(),
   lacquerDark:new THREE.MeshPhysicalMaterial({color:0x2c3033, roughness:.35, clearcoat:.6, clearcoatRoughness:.2, metalness:.2}),
   winGlass:new THREE.MeshPhysicalMaterial({color:0x5d6a72, roughness:.03, metalness:.1, envMapIntensity:1.6, clearcoat:1}),
   monocapa:new THREE.MeshStandardMaterial({color:0xd9cbb2, map:rend.map, bumpMap:rend.bump, bumpScale:2.5, roughness:1, envMapIntensity:.3}),
@@ -1029,17 +1039,104 @@ function wallFront(pts){
     const m=new THREE.Mesh(g,mat); m.rotation.y=Math.PI; m.position.set((x0+x1)/2,0.21,-T/2-0.0008); m.receiveShadow=true; m.renderOrder=1; scene.add(m); };
   seg(-FAC_X,-W0/2); seg(W0/2,FAC_X);
 }
-// edificio de enfrente, al otro lado de la calle: cierra el fondo que se ve por el hueco
+// finca de enfrente: calle de viviendas con el mismo nivel de detalle que una fachada real
+// (huecos con mocheta, carpintería con marco y vidrio, persianas, vierteaguas, balcones, bajos con portal y local)
+M.brickFac=new THREE.MeshStandardMaterial({color:0xc9b7a6, roughness:.95, envMapIntensity:.35});   // caravista: textura real al cargar
+M.stoneClad=(()=>{ const c=mkCanvas(1024,512), g=c.getContext('2d'); g.fillStyle='#bdb8af'; g.fillRect(0,0,1024,512);
+  for(let r=0;r<4;r++) for(let k=0;k<4;k++){ const x=k*256+(r%2)*128, y=r*128; const v=rnd(-14,14);
+    for(const ox of [0,-1024,1024]){ g.fillStyle=`rgb(${189+v},${184+v},${175+v})`; g.fillRect(x+ox+3,y+3,250,122); } }
+  noiseFill(g,1024,18); g.fillStyle='rgba(60,56,50,.55)'; for(let r=0;r<=4;r++) g.fillRect(0,r*128-2,1024,4);
+  for(let r=0;r<4;r++) for(let k=0;k<5;k++) g.fillRect(k*256+(r%2)*128-2,r*128,4,128);
+  const t=tex(c); t.repeat.set(1/2.4,1/1.2); const b=tex(c,false); b.repeat.copy(t.repeat);
+  return new THREE.MeshStandardMaterial({map:t,bumpMap:b,bumpScale:1.5,roughness:.7,envMapIntensity:.5}); })();
+M.alu=new THREE.MeshStandardMaterial({color:0x34373b, metalness:.6, roughness:.35});
+M.aluLight=new THREE.MeshStandardMaterial({color:0xb9bcbf, metalness:.7, roughness:.32});
+M.glassStreet=new THREE.MeshPhysicalMaterial({color:0x1a2026, roughness:.04, metalness:.15, clearcoat:1, clearcoatRoughness:.02, envMapIntensity:1.5});
+M.persiana=(()=>{ const c=mkCanvas(64,256), g=c.getContext('2d'); for(let y=0;y<256;y+=16){ const gr=g.createLinearGradient(0,y,0,y+16);
+  gr.addColorStop(0,'#c9c6bf'); gr.addColorStop(.5,'#e4e1da'); gr.addColorStop(.9,'#a9a59e'); gr.addColorStop(1,'#6d6a65'); g.fillStyle=gr; g.fillRect(0,y,64,16); }
+  const t=tex(c); return new THREE.MeshStandardMaterial({map:t,roughness:.55,metalness:.2}); })();
+M.shutter=(()=>{ const c=mkCanvas(64,256), g=c.getContext('2d'); for(let y=0;y<256;y+=8){ const gr=g.createLinearGradient(0,y,0,y+8);
+  gr.addColorStop(0,'#8f9296'); gr.addColorStop(.5,'#b8bbbf'); gr.addColorStop(1,'#5e6165'); g.fillStyle=gr; g.fillRect(0,y,64,8); }
+  const t=tex(c); return new THREE.MeshStandardMaterial({map:t,roughness:.4,metalness:.7}); })();
 {
-  const zF=-10.5, g=new THREE.Group(); scene.add(g);
-  const fac=new THREE.Mesh(worldUV(new THREE.BoxGeometry(2*FAC_X,7,0.3).translate(0,3.5+ROAD_Y,0),0.96),M.monocapa);
-  fac.position.z=zF; fac.rotation.y=Math.PI; g.add(fac);
-  const sw=new THREE.Mesh(new THREE.BoxGeometry(2*FAC_X,0.13,2.2),M.stone); sw.position.set(0,ROAD_Y+0.065,zF+1.25); g.add(sw);
-  [-6.5,-3.2,0.4,3.8,7.2].forEach((x,k)=>[[1.15,2.3],[4.3,5.4]].forEach(([y0,y1],r)=>{
-    if(r===0&&k===2){ g.add(box(1.0,2.2,0.04,M.lacquerDark,x,ROAD_Y+1.1,zF+0.16)); return; }   // portal
-    g.add(box(1.25,y1-y0,0.04,M.winGlass,x,(y0+y1)/2,zF+0.16));
-    g.add(box(1.35,0.05,0.12,M.stone,x,y0-0.03,zF+0.2));
-  }));
+  const zF=-10.5, Y0=ROAD_Y+0.14, g=new THREE.Group(); scene.add(g);
+  const bx=(mat,x0,x1,y0,y1,z0,z1)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(x1-x0,y1-y0,z1-z0),mat); m.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2); g.add(m); return m; };
+  // fachada con huecos reales: cara en zF, mochetas de 20 cm con el material del hueco
+  const facade=(x0,x1,y0,y1,holes,mat,reveal=M.render)=>{
+    const sh=new THREE.Shape([[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(([a,b])=>new THREE.Vector2(a,b)));
+    holes.forEach(([a,b,c,d])=>{ const h=new THREE.Path(); h.moveTo(a,c); h.lineTo(a,d); h.lineTo(b,d); h.lineTo(b,c); h.lineTo(a,c); sh.holes.push(h); });
+    const geo=new THREE.ExtrudeGeometry(sh,{depth:0.3,bevelEnabled:false}); geo.translate(0,0,zF-0.3);
+    g.add(new THREE.Mesh(geo,[mat,reveal]));
+  };
+  // ventana: marco, hoja central, vidrio, estancia oscura detrás, persiana medio bajada y vierteaguas de piedra
+  const win=(x0,x1,y0,y1,pers,balcony)=>{
+    const zf=zF-0.16, f=0.06, xm=(x0+x1)/2;
+    bx(M.aluLight,x0,x1,y0,y0+f,zf-0.04,zf+0.04); bx(M.aluLight,x0,x1,y1-f,y1,zf-0.04,zf+0.04);
+    bx(M.aluLight,x0,x0+f,y0,y1,zf-0.04,zf+0.04); bx(M.aluLight,x1-f,x1,y0,y1,zf-0.04,zf+0.04); bx(M.aluLight,xm-f*0.6,xm+f*0.6,y0,y1,zf-0.035,zf+0.035);
+    const gl=new THREE.Mesh(new THREE.PlaneGeometry(x1-x0-2*f,y1-y0-2*f),M.glassStreet); gl.position.set(xm,(y0+y1)/2,zf); g.add(gl);
+    bx(M.roomDark,x0,x1,y0,y1,zf-0.6,zf-0.55);
+    const ph=(y1-y0)*pers; if(ph>0.02){ const pm=new THREE.Mesh(new THREE.PlaneGeometry(x1-x0-0.02,ph),M.persiana); pm.material.map.repeat; pm.position.set(xm,y1-ph/2,zF-0.08); g.add(pm);
+      bx(M.persianaBox,x0-0.02,x1+0.02,y1,y1+0.03,zF-0.12,zF-0.05); }
+    if(!balcony) bx(M.stone,x0-0.06,x1+0.06,y0-0.04,y0,zF-0.02,zF+0.05);
+  };
+  const balcony=(x0,x1,y)=>{   // vuelo de 90 cm con barandilla de barrotes
+    bx(M.stone,x0,x1,y-0.16,y,zF,zF+0.9);
+    bx(M.alu,x0+0.02,x1-0.02,y+1.0,y+1.04,zF+0.84,zF+0.88);
+    [[x0+0.02,x0+0.06],[x1-0.06,x1-0.02]].forEach(([a,b])=>bx(M.alu,a,b,y,y+1.04,zF+0.02,zF+0.88));
+    bx(M.alu,x0+0.02,x1-0.02,y+1.0,y+1.04,zF+0.02,zF+0.88).scale.z=1;
+    const n=Math.floor((x1-x0)/0.11), geo=new THREE.BoxGeometry(0.018,1.0,0.018), im=new THREE.InstancedMesh(geo,M.alu,n), mt=new THREE.Matrix4();
+    for(let k=0;k<n;k++){ mt.makeTranslation(x0+0.06+k*(x1-x0-0.12)/(n-1),y+0.5,zF+0.86); im.setMatrixAt(k,mt); } g.add(im);
+    [x0+0.02,x1-0.06].forEach(xa=>{ const m2=new THREE.InstancedMesh(geo,M.alu,7); for(let k=0;k<7;k++){ mt.makeTranslation(xa+0.02,y+0.5,zF+0.1+k*0.11); m2.setMatrixAt(k,mt);} g.add(m2); });
+  };
+  // ── finca principal (la que se ve por el hueco): bajos de piedra, tres plantas de caravista ──
+  const A0=-7.2, A1=7.2, PB=3.7, PL=3.0, NP=3, top=PB+NP*PL;
+  const cols=[-5.4,-2.7,0.6,3.3,5.8];          // ejes de los huecos de las plantas
+  const holesUp=[]; const upWins=[];
+  for(let f=0;f<NP;f++){ const yb=PB+f*PL; cols.forEach((cx,k)=>{ const bal=(k===1||k===2); const w=bal?1.0:1.2, y0=bal?yb+0.02:yb+0.95, y1=yb+2.25;
+    holesUp.push([cx-w/2,cx+w/2,y0,y1]); upWins.push([cx-w/2,cx+w/2,y0,y1,bal,yb]); }); }
+  facade(A0,A1,PB,top,holesUp,M.brickFac);
+  upWins.forEach(([a,b,c,d,bal,yb],k)=>{ win(a,b,c,d,[0.35,0.6,0.15,0.8,0.45,0.25,0.7][k%7],bal); if(bal) balcony(a-0.3,b+0.3,yb+0.02); });
+  // impostas entre plantas y cornisa
+  for(let f=0;f<=NP;f++) bx(M.stone,A0,A1,PB+f*PL-0.12,PB+f*PL,zF,zF+0.06);
+  bx(M.stone,A0-0.05,A1+0.05,top,top+0.9,zF-0.3,zF+0.04); bx(M.stone,A0-0.1,A1+0.1,top+0.9,top+0.96,zF-0.3,zF+0.12);
+  // bajos: portal (izquierda del eje), local comercial con persiana y escaparate
+  const doorX=[-1.4,0.2], shopX=[1.3,5.6], shop2X=[-6.4,-2.4];
+  facade(A0,A1,Y0,PB,[[doorX[0],doorX[1],Y0,2.75],[shopX[0],shopX[1],Y0+0.35,2.95],[shop2X[0],shop2X[1],Y0+0.35,2.95]],M.stoneClad,M.stone);
+  { const zf=zF-0.2, [a,b]=doorX;
+    bx(M.alu,a,b,2.65,2.75,zf-0.05,zf+0.05); bx(M.alu,a,a+0.08,Y0,2.75,zf-0.05,zf+0.05); bx(M.alu,b-0.08,b,Y0,2.75,zf-0.05,zf+0.05); bx(M.alu,a,b,Y0+1.95,Y0+2.02,zf-0.04,zf+0.04);
+    const gl=new THREE.Mesh(new THREE.PlaneGeometry(b-a-0.16,2.6),M.glassStreet); gl.position.set((a+b)/2,Y0+1.32,zf); g.add(gl);
+    bx(M.aluLight,b-0.25,b-0.22,Y0+0.6,Y0+1.4,zf+0.05,zf+0.09);                       // tirador
+    bx(new THREE.MeshBasicMaterial({color:0xfff1d6}),a+0.1,b-0.1,2.55,2.6,zf-1.2,zf-1.15);   // luz del zaguán
+    bx(M.roomWarm,a,b,Y0,2.75,zf-1.6,zf-1.55);
+    bx(M.stone,a-0.15,b+0.15,Y0-0.02,Y0+0.02,zF-0.2,zF+0.3);                           // peldaño
+    const pl=new THREE.Mesh(new THREE.PlaneGeometry(0.22,0.16),M.numPlate); pl.position.set(b+0.35,2.25,zF+0.002); g.add(pl); }
+  [shopX,shop2X].forEach(([a,b],k)=>{ const zf=zF-0.18;
+    if(k===0){ // persiana metálica medio bajada y toldo
+      const hh=1.25; const pm=new THREE.Mesh(new THREE.PlaneGeometry(b-a,hh),M.shutter); pm.position.set((a+b)/2,2.95-hh/2,zF-0.05); g.add(pm);
+      bx(M.alu,a-0.05,b+0.05,2.95,3.15,zF-0.1,zF+0.02);
+      const aw=new THREE.Mesh(new THREE.PlaneGeometry(b-a+0.3,1.1),M.awning); aw.position.set((a+b)/2,3.05,zF+0.45); aw.rotation.x=-0.95; g.add(aw);
+      bx(M.alu,a-0.15,b+0.15,2.68,2.7,zF+0.84,zF+0.88); }
+    bx(M.alu,a,b,Y0+0.35,Y0+0.42,zf-0.04,zf+0.04); bx(M.alu,a,b,2.88,2.95,zf-0.04,zf+0.04); bx(M.alu,(a+b)/2-0.03,(a+b)/2+0.03,Y0+0.35,2.95,zf-0.04,zf+0.04);
+    const gl=new THREE.Mesh(new THREE.PlaneGeometry(b-a,2.95-Y0-0.35),M.glassStreet); gl.position.set((a+b)/2,(Y0+0.35+2.95)/2,zf); g.add(gl);
+    bx(k?M.roomWarm:M.roomDark,a,b,Y0+0.35,2.95,zf-2,zf-1.95);
+  });
+  // bajante de pluviales
+  { const dp=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,top,12),M.aluLight); dp.position.set(A1-0.25,Y0+top/2,zF+0.08); g.add(dp); }
+  // ── fincas vecinas: monocapa a la izquierda, enfoscado pintado a la derecha (más alta) ──
+  const neighbour=(x0,x1,h,mat,cx)=>{ const holes=[], ws=[];
+    for(let yb=PB;yb+PL<=h;yb+=PL) cx.forEach(c=>{ holes.push([c-0.6,c+0.6,yb+0.95,yb+2.2]); ws.push([c-0.6,c+0.6,yb+0.95,yb+2.2]); });
+    facade(x0,x1,Y0,h,holes,mat); ws.forEach(([a,b,c,d],k)=>win(a,b,c,d,[0.5,0.2,0.75,0.35][k%4],false));
+    bx(M.stone,x0,x1,h,h+0.08,zF-0.3,zF+0.08); };
+  neighbour(-FAC_X,A0,PB+2*PL+0.5,M.monocapa,[-12,-9.6]);
+  neighbour(A1,FAC_X,PB+4*PL+0.4,M.paintWhite,[9.2,11.8]);
+  // ── acera de enfrente, bordillo y farola ──
+  const swD=3.0, swZ0=zF+0.02;
+  { const geo=new THREE.PlaneGeometry(2*FAC_X,swD); geo.rotateX(-Math.PI/2); const uv=geo.attributes.uv; for(let i2=0;i2<uv.count;i2++) uv.setXY(i2,uv.getX(i2)*2*FAC_X/2.4,uv.getY(i2)*swD/2.4);
+    const m=new THREE.Mesh(geo,M.pavers); m.position.set(0,Y0,swZ0+swD/2); g.add(m);
+    bx(M.stone,-FAC_X,FAC_X,ROAD_Y,Y0+0.002,swZ0+swD-0.14,swZ0+swD); }
+  { const px=3.0, pz=swZ0+swD-0.45, pole=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.075,5.2,16),M.alu); pole.position.set(px,Y0+2.6,pz); g.add(pole);
+    const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,1.1,10),M.alu); arm.rotation.x=Math.PI/2; arm.position.set(px,Y0+5.1,pz+0.5); g.add(arm);
+    bx(M.alu,px-0.16,px+0.16,Y0+5.0,Y0+5.12,pz+0.85,pz+1.3); bx(new THREE.MeshBasicMaterial({color:0xfff6e6}),px-0.13,px+0.13,Y0+4.99,Y0+5.0,pz+0.88,pz+1.27); }
   g.traverse(o=>{ if(o.isMesh){ o.castShadow=false; o.receiveShadow=false; } });
 }
 // habitación interior en obra: paredes laterales, fondo y techo de forjado (no tapan el sol: la luz entra como por una ventana)
@@ -1852,6 +1949,8 @@ photoSet('plaster',0.96/2.0,[M.render],{tint:0xe9e6e1});
 photoSet('monocapa',0.96/1.2,[M.monocapa],{tint:0xe2e8ee,ns:1.1,boost:1.4});
 photoSet('asphalt',1,[M.asphalt],{tint:0xd8d8d8,hi:false});
 photoSet('pavers',1.25,[M.pavers],{tint:0xb4bcc4});
+photoSet('red_brick',1/1.1,[M.brickFac],{tint:0xe6dccf,hi:false});
+photoSet('plaster',1/2.2,[M.paintWhite],{tint:0xf4f1ea});
 photoSet('screed',2/3,[M.slab],{tint:0xeeebe6});
 photoSet('screed',1,[M.screed],{tint:0xffffff});
 pending++;
