@@ -684,6 +684,7 @@ body.stepper .sheet{border-radius:22px 22px 0 0; border-top:0; box-shadow:0 -1px
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const STEP_PHASE=['','Premarco','Premarco','Premarco','Premarco','Premarco','Premarco','Premarco','Interior y puerta','Interior y puerta','Revisión','Revisión','Revisión','Cuadrar','Cuadrar','Cuadrar','Cuadrar','Cuadrar','Cuadrar','Cuadrar','Cuadrar','Fijar','Fijar','Fijar','Fijar','Fijar','Fijar','Fijar','Fijar','Fijar','Remate','Remate','Remate'];
 const STEP_NAMES = ['Inicio','Hueco','Premarco','Huecos garras','Falcar','Plomo frontal','Plomo interior','Tirantes','Enlucido','Puerta','Ras de suelo','Arriba','Descuelgue','Bolsas','A la vez','Alternar','Igualar','Raya abajo','Raya arriba','Cuñas','Retirar','Abrir hoja','Tornillos manivela','Tornillos bisagras','Cuña 1','Cuña 2','Cuña 3','Cuña 4','Cuña 5','Cuña 6','Comprobar','Remate exterior','Repasar remate'];
@@ -1949,6 +1950,18 @@ photoSet('plaster',0.96/2.0,[M.render],{tint:0xe9e6e1});
 photoSet('monocapa',0.96/1.2,[M.monocapa],{tint:0xe2e8ee,ns:1.1,boost:1.4});
 photoSet('asphalt',1,[M.asphalt],{tint:0xd8d8d8,hi:false});
 photoSet('pavers',1.25,[M.pavers],{tint:0xb4bcc4});
+// bolsas modeladas en Blender (tela inflada con presión): arrugas y esquinas como una cuña hinchable real
+new GLTFLoader().load(ASSET+'bag.glb',gl=>{
+  let src=null; gl.scene.traverse(o=>{ if(o.isMesh&&!src) src=o.geometry; }); if(!src) return;
+  const p=src.attributes.position; let z0=1e9,z1=-1e9; for(let i=0;i<p.count;i++){ const z=p.getZ(i); z0=Math.min(z0,z); z1=Math.max(z1,z); }
+  const tk=z1-z0, zc=(z0+z1)/2, pos=new Float32Array(p.count*3), uv=new Float32Array(p.count*2);
+  for(let i=0;i<p.count;i++){ const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+    pos[i*3]=(z-zc)/tk; pos[i*3+1]=x*BAG_H/0.17; pos[i*3+2]=y*BAG_D/0.15;   // grosor normalizado a 1: la animación escala el inflado
+    uv[i*2]=y/0.15+0.5; uv[i*2+1]=x/0.17+0.5; }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  if(src.index) g.setIndex(src.index.clone()); g.computeVertexNormals();
+  [bagTop,bagBot].forEach(b=>{ b.pillow.geometry=g; });
+},undefined,()=>{});
 photoSet('red_brick',1/1.1,[M.brickFac],{tint:0xe6dccf,hi:false});
 photoSet('plaster',1/2.2,[M.paintWhite],{tint:0xf4f1ea});
 photoSet('screed',2/3,[M.slab],{tint:0xeeebe6});
@@ -1963,7 +1976,7 @@ new RGBELoader().load(ASSET+'sky.hdr',t=>{
 },undefined,()=>loadDone());
 
 /* ---------- oclusión ambiental en tiempo real (ordenador) ---------- */
-let composer=null;
+let composer=null; const post={dof:null};
 if(!SMALL){
   Promise.all([
     import('three/addons/postprocessing/EffectComposer.js'),
@@ -1971,7 +1984,9 @@ if(!SMALL){
     import('three/addons/postprocessing/GTAOPass.js'),
     import('three/addons/postprocessing/OutputPass.js'),
     import('three/addons/postprocessing/ShaderPass.js'),
-  ]).then(([E,R,G,O,SP])=>{
+    import('three/addons/postprocessing/UnrealBloomPass.js'),
+    import('three/addons/postprocessing/BokehPass.js'),
+  ]).then(([E,R,G,O,SP,UB,BK])=>{
     const rt=new THREE.WebGLRenderTarget(W*renderer.getPixelRatio(),H*renderer.getPixelRatio(),{type:THREE.HalfFloatType,samples:4});
     const c=new E.EffectComposer(renderer,rt);
     c.setPixelRatio(renderer.getPixelRatio()); c.setSize(W,H);
@@ -1981,6 +1996,16 @@ if(!SMALL){
     ao.updateGtaoMaterial({radius:0.3, distanceExponent:1.6, thickness:1, scale:1, samples:16});
     ao.updatePdMaterial({lumaPhi:10, depthPhi:2, normalPhi:3, radius:6, rings:2, samples:16});
     c.addPass(ao);
+    // profundidad de campo solo en los primeros planos (cuñas, formón, nivel): el fondo se desenfoca como en una foto
+    const dof=new BK.BokehPass(scene,camera,{focus:1,aperture:0.0022,maxblur:0.006}); dof.enabled=false; c.addPass(dof);
+    // brillo suave solo en los reflejos más intensos (laca, inox, vidrio al sol)
+    const bloom=new UB.UnrealBloomPass(new THREE.Vector2(W,H),0.16,0.55,0.95); c.addPass(bloom);
+    // etalonado: un punto más de contraste y color, sin pasarse
+    const grade=new SP.ShaderPass({uniforms:{tDiffuse:{value:null}},
+      vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+      fragmentShader:'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c=texture2D(tDiffuse,vUv); float l=dot(c.rgb,vec3(0.2126,0.7152,0.0722)); vec3 col=mix(vec3(l),c.rgb,1.07); col=col*vec3(1.012,1.0,0.985); col=pow(max(col,0.0),vec3(1.035)); gl_FragColor=vec4(col,c.a); }'});
+    c.addPass(grade);
+    post.dof=dof;
     // viñeta suave, de foto: solo oscurece los bordes (multiplica, no mezcla con gris)
     const vig=new SP.ShaderPass({uniforms:{tDiffuse:{value:null},amount:{value:0.22}},
       vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
@@ -2455,6 +2480,8 @@ function renderFrame(){
   } else {
     tagTop.style.display='none'; tagBot.style.display='none'; paneSplit.style.display='none';
     document.body.classList.remove('splitting');
+    if(post.dof){ const d=camera.position.distanceTo(camTgt), on=d<1.15; post.dof.enabled=on;
+      if(on){ const u=post.dof.uniforms; u.focus.value=d; u.aperture.value=0.0016*(1.15-d)/0.6+0.0006; } }
     if(composer) composer.render(); else renderer.render(scene,camera);
   }
 }
