@@ -2517,7 +2517,7 @@ function loop(){
 }
 /* ---------- foto renderizada en Blender (Cycles) al terminar cada paso ---------- */
 // Misma cámara que la escena: al quedarse quieto en un paso, la animación se funde con su render fotorrealista
-const STILLS=new Set([0,1,2,3,4,5,6,7,8,9,10,11,12,13,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32]);
+const STILLS=new Set([0,1,2,3,4,5,6,7,10,11,12,13,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32]);
 const still=document.getElementById('still'); let stillT=-1, stillWant=-1, lastMoveAt=0, lastT=-1;
 still.addEventListener('load',()=>{ if(stillWant===stillT) still.classList.add('on'); });
 still.addEventListener('error',()=>{ stillT=-1; still.classList.remove('on'); });
@@ -2527,7 +2527,7 @@ function stillUpdate(){
   const ti=Math.round(tNow), r=canvas.getBoundingClientRect();
   const shift=stepper?0:Math.min(r.width*0.14,230), ratio=stepper?0.95:2.4;   // desplazamiento de la cámara en ordenador (setViewOffset)
   const fits=r.height*ratio>=r.width+2*shift+2;
-  const ok=curModel==='MH3'&&curColor==='9016'&&!S.split&&STILLS.has(ti)&&Math.abs(tNow-ti)<0.02&&!anim&&now-lastMoveAt>300&&fits;
+  const ok=!stepper&&curModel==='MH3'&&curColor==='9016'&&!S.split&&STILLS.has(ti)&&Math.abs(tNow-ti)<0.02&&!anim&&now-lastMoveAt>300&&fits;
   if(!ok){ if(still.classList.contains('on')) still.classList.remove('on'); stillWant=-1; return; }
   if(stillWant===ti) return;
   stillWant=ti; document.documentElement.style.setProperty('--stillShift',shift+'px');
