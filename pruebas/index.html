@@ -168,6 +168,22 @@ body.stepper .load-pill{bottom:auto; top:calc(var(--top) + 46px)}
 .intro-tips li{display:grid; grid-template-columns:34px 1fr; gap:10px; align-items:center; font-size:15px; line-height:1.4}
 .intro-tips .ic{width:34px; height:34px; border-radius:10px; display:grid; place-items:center; background:color-mix(in srgb, var(--accent) 14%, var(--surface)); color:var(--accent); font-family:var(--font-display); font-weight:700; font-size:18px}
 .intro-card .btn{width:100%; margin-top:4px}
+.intro{overflow-y:auto}
+.mode-pick{display:grid; gap:10px; width:100%; margin:2px 0 0}
+.mode-pick legend{font-family:var(--font-display); font-weight:700; font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin-bottom:8px; padding:0}
+.mode-pick{border:0; padding:0}
+.mode-opt{all:unset; box-sizing:border-box; cursor:pointer; display:grid; grid-template-columns:38px 1fr; gap:12px; align-items:center; text-align:left; width:100%; padding:13px 14px; border:1.5px solid var(--line); border-radius:14px; background:var(--surface)}
+.mode-opt .mi{width:38px; height:38px; border-radius:10px; display:grid; place-items:center; background:var(--surface-2); font-size:19px}
+.mode-opt b{display:block; font-size:16px; color:var(--ink)}
+.mode-opt small{display:block; font-size:13.5px; line-height:1.35; color:var(--muted); margin-top:2px}
+.mode-opt[aria-pressed="true"]{border-color:var(--accent); background:color-mix(in srgb, var(--accent) 8%, var(--surface)); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent)}
+.mode-opt:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.picker .modes{display:flex; gap:6px}
+.picker .modes button{all:unset; cursor:pointer; padding:6px 12px; border-radius:999px; border:1px solid var(--line); font-size:13px; font-weight:600; color:var(--ink)}
+.picker .modes button[aria-pressed="true"]{background:var(--ink); color:var(--surface); border-color:var(--ink)}
+.checks{list-style:none; margin:0; padding:0; display:grid; gap:8px}
+.checks li{display:grid; grid-template-columns:22px 1fr; gap:8px; align-items:start; line-height:1.4}
+.checks li::before{content:"✓"; width:20px; height:20px; border-radius:6px; display:grid; place-items:center; font-size:13px; font-weight:700; color:var(--accent-ink,var(--accent)); background:color-mix(in srgb, var(--accent) 14%, var(--surface)); margin-top:1px}
 .d-only{display:inline} .m-only{display:none}
 body.stepper .d-only{display:none} body.stepper .m-only{display:inline}
 @media (prefers-reduced-motion: reduce){ .gesture .finger,.gesture .trail{animation:none} .gesture .finger{transform:translateX(-43px)} .intro{transition:none} }
@@ -349,6 +365,10 @@ body.stepper .sheet{border-radius:22px 22px 0 0; border-top:0; box-shadow:0 -1px
 <div class="mbar"></div>
 <button type="button" class="pick-toggle" id="pickToggle" aria-expanded="false" aria-controls="picker"><span id="pickSum">MH3 · 9016</span><span aria-hidden="true">▾</span></button>
 <div class="picker" id="picker" role="group" aria-label="Elegir puerta">
+  <div class="row">
+    <div class="lab"><span>Versión</span><output id="modeOut">Particular</output></div>
+    <div class="modes" id="modesBar"><button type="button" data-mode="particular" aria-pressed="true">Particular</button><button type="button" data-mode="obra" aria-pressed="false">Obra nueva</button></div>
+  </div>
   <div class="row">
     <div class="lab"><span>Modelo</span><output id="modelOut">MH3</output></div>
     <div class="chips" id="models"></div>
@@ -617,6 +637,11 @@ body.stepper .sheet{border-radius:22px 22px 0 0; border-top:0; box-shadow:0 -1px
     <p class="eyebrow">Instrucciones de montaje</p>
     <h1 id="introTitle">Instalación de puerta sobre premarco</h1>
     <div class="gesture" aria-hidden="true"><span class="trail"></span><span class="finger"></span></div>
+    <fieldset class="mode-pick" id="modePick">
+      <legend>¿Para quién es la puerta?</legend>
+      <button type="button" class="mode-opt" data-mode="particular" aria-pressed="true"><span class="mi" aria-hidden="true">🏠</span><span><b>Particular</b><small>Tu casa: montas tú o tu instalador una puerta.</small></span></button>
+      <button type="button" class="mode-opt" data-mode="obra" aria-pressed="false"><span class="mi" aria-hidden="true">🏗️</span><span><b>Obra nueva</b><small>Constructora o promotora: encargado, albañil y montador. Incluye recepción, fases de obra y entrega.</small></span></button>
+    </fieldset>
     <ul class="intro-tips">
       <li><span class="ic">←</span><span><span class="m-only"><b>Desliza</b> la imagen o pulsa <b>Siguiente</b> para avanzar.</span><span class="d-only"><b>Baja con la rueda</b> del ratón o toca la barra de la derecha para avanzar.</span></span></li>
       <li><span class="ic">↻</span><span><span class="m-only">Pulsa <b>↻</b> para ver otra vez la animación de un paso.</span><span class="d-only">Cada paso se monta delante de ti; sube y baja para repetirlo.</span></span></li>
@@ -653,17 +678,13 @@ const STEP_PHASE=['','Premarco','Premarco','Premarco','Premarco','Premarco','Pre
 const STEP_NAMES = ['Inicio','Hueco','Premarco','Huecos garras','Falcar','Plomo frontal','Plomo interior','Tirantes','Enlucido','Puerta','Ras de suelo','Arriba','Descuelgue','Bolsas','A la vez','Alternar','Igualar','Raya abajo','Raya arriba','Cuñas','Retirar','Abrir hoja','Tornillos manivela','Tornillos bisagras','Cuña 1','Cuña 2','Cuña 3','Cuña 4','Cuña 5','Cuña 6','Comprobar','Remate exterior','Repasar remate'];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/* ---------- rail ---------- */
+/* ---------- rail y pasos (versión particular u obra) ---------- */
 const rail = document.getElementById('rail');
-const sections = [...document.querySelectorAll('.step')];
-const railBtns = STEP_NAMES.map((n,i)=>{
-  const li=document.createElement('li'); const b=document.createElement('button');
-  b.type='button'; b.id='rail-'+i; b.setAttribute('aria-label','Ir a: '+n);
-  b.innerHTML=`<span>${n}</span><b></b>`;
-  b.addEventListener('click',()=>window.scrollTo({top:sections[i].offsetTop, behavior: reduced?'auto':'smooth'}));
-  if(i>0 && STEP_PHASE[i]!==STEP_PHASE[i-1] || i===1){ const h=document.createElement('li'); h.className='rail-ph'; h.textContent=STEP_PHASE[i]; h.setAttribute('aria-hidden','true'); rail.appendChild(h); }
-  li.appendChild(b); rail.appendChild(li); return b;
-});
+const stepsMain=document.getElementById('steps');
+const PART_HTML=stepsMain.innerHTML;
+let sections=[...document.querySelectorAll('.step')];
+let TK=sections.map((_,i)=>i);          // paso de texto -> estado de la animación 3D
+let railBtns=[], progBtns=[], NAMES=STEP_NAMES, PHASES=STEP_PHASE, LAST=sections.length-1, activeSec=0, MODE='particular';
 
 /* ---------- renderer ---------- */
 const canvas = document.getElementById('scene');
@@ -1886,9 +1907,9 @@ function readScroll(){
   // las secciones pueden medir distinto en el móvil
   const y=scrollY; let i=0;
   while(i<sections.length-1 && sections[i+1].offsetTop<=y) i++;
-  if(i>=sections.length-1){ tTarget=sections.length-1; return; }
-  const a=sections[i].offsetTop, b=sections[i+1].offsetTop;
-  tTarget=clamp(i+(y-a)/Math.max(1,b-a),0,sections.length-1);
+  if(i>=sections.length-1){ tTarget=TK[sections.length-1]; activeSec=sections.length-1; return; }
+  const a=sections[i].offsetTop, b=sections[i+1].offsetTop, f=clamp((y-a)/Math.max(1,b-a),0,1);
+  tTarget=TK[i]+(TK[i+1]-TK[i])*f; activeSec=f>0.5?i+1:i;
   if(mobile && picker.classList.contains('open')) togglePicker(false);
 }
 function onScroll(){ if(!stepper) readScroll(); }
@@ -1901,13 +1922,7 @@ addEventListener('scroll',onScroll,{passive:true}); readScroll(); tNow=tTarget;
 const sheet=document.getElementById('sheet'), sheetBody=document.getElementById('sheetBody'), sheetProg=document.getElementById('sheetProg');
 const prevBtn=document.getElementById('prevBtn'), nextBtn=document.getElementById('nextBtn'), replayBtn=document.getElementById('replayBtn');
 const swipeHint=document.getElementById('swipeHint');
-const LAST=sections.length-1;
 let stepper=false, cur=0, anim=null;
-const progBtns=STEP_NAMES.map((n,i)=>{
-  const b=document.createElement('button'); b.type='button'; b.id='prog-'+i; b.setAttribute('aria-label','Paso: '+n);
-  if(i>1 && STEP_PHASE[i]!==STEP_PHASE[i-1]) b.classList.add('ph-start');
-  b.innerHTML='<b></b>'; b.addEventListener('click',()=>goTo(i)); sheetProg.appendChild(b); return b;
-});
 const easeIO=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;
 function fillSheet(i){
   const card=sections[i].querySelector('.card').cloneNode(true);
@@ -1925,20 +1940,20 @@ function animateTo(from,to,dur,linear){
   if(reduced||dur<=0){ anim=null; tTarget=tNow=to; return; }
   anim={from,to,start:performance.now(),dur,linear:!!linear};
 }
+const linStep=t=>t===32||(t>=24&&t<=29);
 function goTo(i,instant){
   i=Math.max(0,Math.min(LAST,i));
-  const d=Math.abs(i-cur);
-  const from=anim?tNow:cur;
-  if(instant) animateTo(i,i,0);
-  else if(i===cur+1) animateTo(cur,i,STEP_DUR[i]||2600,i===32||(i>=24&&i<=29));
-  else animateTo(from,i,Math.min(3000,900+350*d));
-  cur=i; fillSheet(i);
+  const to=TK[i], from=anim?tNow:TK[cur], d=Math.abs(to-from);
+  if(instant||d<0.0005) animateTo(to,to,0);
+  else if(i===cur+1 && to===TK[cur]+1) animateTo(TK[cur],to,STEP_DUR[to]||2600,linStep(to));
+  else animateTo(from,to,Math.min(3000,900+350*d));
+  cur=i; activeSec=i; fillSheet(i);
   if(picker.classList.contains('open')) togglePicker(false);
   if(i>0) swipeHint.style.opacity='0';
 }
 prevBtn.addEventListener('click',()=>goTo(cur-1));
 nextBtn.addEventListener('click',()=>goTo(cur===LAST?0:cur+1));
-replayBtn.addEventListener('click',()=>{ if(cur>0) animateTo(cur-1,cur,STEP_DUR[cur]||2600,cur===32||(cur>=24&&cur<=29)); });
+replayBtn.addEventListener('click',()=>{ const t=TK[cur]; if(t>0) animateTo(t-1,t,STEP_DUR[t]||2600,linStep(t)); });
 addEventListener('keydown',e=>{
   if(!stepper) return;
   if(e.key==='ArrowRight') goTo(cur+1); else if(e.key==='ArrowLeft') goTo(cur-1);
@@ -1957,7 +1972,7 @@ function applyMode(){
   const on=mqMobile.matches;
   if(on===stepper) return;
   stepper=on; document.body.classList.toggle('stepper',on);
-  if(on){ goTo(Math.round(tNow),true); syncSheetH(); }
+  if(on){ goTo(activeSec,true); syncSheetH(); }
   else { anim=null; readScroll(); }
   resize();
 }
@@ -1965,6 +1980,103 @@ mqMobile.addEventListener('change',applyMode); applyMode();
 const intro=document.getElementById('intro'), introGo=document.getElementById('introGo');
 function closeIntro(){ intro.classList.add('gone'); intro.setAttribute('aria-hidden','true'); setTimeout(()=>{ intro.hidden=true; },500); }
 introGo.addEventListener('click',closeIntro);
+/* ---------- versión de obra nueva ---------- */
+const OBRA=(()=>{
+  const tpl=document.createElement('template'); tpl.innerHTML=PART_HTML;
+  const PART=[...tpl.content.querySelectorAll('.step .card')];
+  const from=(k,fn)=>{ const c=PART[k].cloneNode(true); c.querySelector('.step-ey')?.remove(); if(fn) fn(c); return c.innerHTML; };
+  const addP=(html)=>c=>c.insertAdjacentHTML('beforeend',html);
+  const E=[
+    {t:0,name:'Inicio',phase:'',html:`<p class="eyebrow">Puertas de entrada de aluminio · Suministro a obra</p>
+      <h1>Montaje en obra nueva</h1>
+      <p>Guía para el equipo de la obra: encargado, albañil y montador. Cada puerta llega en bloque (marco con la hoja ya colgada), con su premarco 72503 y una etiqueta con la vivienda a la que va.</p>
+      <p>El montaje va en dos fases separadas en el tiempo: el albañil recibe el premarco mientras se levanta la obra y, cuando el interior está acabado, el montador mete y cuadra la puerta.</p>
+      <span class="hint">Baja para empezar</span>`},
+    {t:0,name:'Recepción',phase:'Recepción',html:`<h2>Recibe y acopia el material</h2>
+      <p>Al descargar, comprueba cada bulto con el albarán y la planilla de carpintería: vivienda, modelo, acabado, mano de apertura y medida. Revisa golpes y arañazos antes de firmar y anota en el albarán cualquier daño.</p>
+      <p>Guarda las puertas de pie, bajo techo y en un sitio cerrado, lejos del polvo, la humedad y el paso de material. No las apiles en plano ni apoyes nada encima. Deja el film y el embalaje puestos hasta la entrega.</p>
+      <p>Los premarcos se usan antes: sepáralos por plantas y viviendas con su etiqueta para que cada uno vaya a su hueco.</p>`},
+    {t:1,name:'Replanteo',phase:'Albañilería',html:`<h2>Replantea el hueco</h2>
+      <p>Comprueba el hueco con la planilla de carpintería: ancho, alto y laterales a plomo. La fábrica de ladrillo tiene que estar acabada, todavía sin enlucir por dentro ni revestir por fuera.</p>
+      <p>Si el solado aún no está hecho, marca la cota de suelo terminado, por ejemplo desde la línea de referencia del metro. El premarco y la puerta van referidos a esa cota, no al forjado en bruto.</p>`},
+    {t:2,name:'Premarco',phase:'Albañilería',html:from(2)},
+    {t:3,name:'Huecos garras',phase:'Albañilería',html:from(3)},
+    {t:4,name:'Falcar',phase:'Albañilería',html:from(4)},
+    {t:5,name:'Plomo frontal',phase:'Albañilería',html:from(5)},
+    {t:6,name:'Plomo interior',phase:'Albañilería',html:from(6,addP('<p>Mide también las dos diagonales del premarco: tienen que ser iguales.</p>'))},
+    {t:7,name:'Tirantes',phase:'Albañilería',html:from(7)},
+    {t:8,name:'Enlucido',phase:'Acabados',html:from(8,addP('<p>Lo hace el yesero o el instalador de pladur: avísale de que el acabado tiene que llegar enrasado con el nervio, sin pasar por delante.</p>'))},
+    {t:8,name:'Antes de la puerta',phase:'Carpintería',html:`<h2>Antes de meter la puerta</h2>
+      <p>La puerta se monta al final, con el interior terminado. Antes de empezar en cada vivienda, comprueba:</p>
+      <ul class="checks">
+        <li>Paredes interiores acabadas y suelo terminado, o su cota marcada.</li>
+        <li>Premarco sin golpes y con sus caras limpias de mortero y yeso.</li>
+        <li>Premarco a plomo y en escuadra: las dos diagonales iguales.</li>
+        <li>La puerta es la de esa vivienda: mira la etiqueta y la mano de apertura.</li>
+      </ul>`},
+  ];
+  for(let k=9;k<=30;k++) E.push({t:k,name:STEP_NAMES[k],phase:k===9?'Carpintería':STEP_PHASE[k],html:from(k)});
+  E.push({t:30,name:'Proteger',phase:'Fin de obra',html:`<h2>Protégela hasta el final de la obra</h2>
+      <p>Deja el film puesto y tapa el umbral con un tablero: no es paso de carretillas ni de material. No apoyes andamios ni escaleras en el marco y no la uses como puerta de servicio de la obra.</p>
+      <p>Si la obra trabaja con bombín de obra, la puerta se cierra con él hasta la entrega.</p>`});
+  E.push({t:31,name:'Remate exterior',phase:'Remate',html:from(31,addP('<p>Lo hace el albañil de la fachada. Que no manche el marco ni la hoja: si cae mortero, límpialo en fresco con agua.</p>'))});
+  E.push({t:32,name:'Repasar remate',phase:'Remate',html:from(32,c=>{ c.querySelector('.recap')?.remove(); c.querySelector('.note')?.remove(); })});
+  E.push({t:32,name:'Entrega',phase:'Fin de obra',html:`<h2>Entrega a la propiedad</h2>
+      <ul class="checks">
+        <li>Quita el film y limpia con agua y jabón neutro, sin disolventes ni estropajos.</li>
+        <li>La hoja abre y cierra sin rozar y la raya es igual en todo el contorno.</li>
+        <li>Si había bombín de obra, cámbialo por el definitivo y entrega las llaves.</li>
+        <li>El remate exterior llega al marco en todo el contorno.</li>
+        <li>Anota la revisión de cada puerta en el parte de entrega.</li>
+      </ul>
+      <ol class="recap">
+        <li>Recepción con albarán y planilla, acopio de pie y protegido</li>
+        <li>Replanteo del hueco y cota de suelo terminado</li>
+        <li>Albañil: premarco con garras falcadas con mortero (nunca yeso), a plomo y en escuadra</li>
+        <li>Fraguado y fuera los tirantes</li>
+        <li>Enlucido o pladur hasta el nervio, enrasado</li>
+        <li>Montador: puerta desde dentro, cuadrada con bolsas, tres cuñas por lado y atornillada</li>
+        <li>Cuñas cortadas a ras y hoja comprobada</li>
+        <li>Puerta protegida hasta el final de la obra</li>
+        <li>Remate de fachada tapando el premarco, sin silicona</li>
+        <li>Limpieza, revisión y entrega</li>
+      </ol>
+      <p class="note">Modelos y acabados del catálogo Nouport. Los colores en pantalla son aproximados: consulta la carta RAL.</p>`});
+  return E;
+})();
+function buildSteps(mode){
+  MODE=mode==='obra'?'obra':'particular';
+  if(MODE==='obra'){
+    const N=OBRA.length-1;
+    stepsMain.innerHTML=OBRA.map((e,i)=>`<section class="step"><div class="card">${i?`<p class="eyebrow step-ey"><span class="n">${String(i).padStart(2,'0')}</span><span class="of">/ ${N}</span><span class="ph">${e.phase}</span></p>`:''}${e.html}</div></section>`).join('');
+    TK=OBRA.map(e=>e.t); NAMES=OBRA.map(e=>e.name); PHASES=OBRA.map(e=>e.phase);
+  } else { stepsMain.innerHTML=PART_HTML; TK=STEP_NAMES.map((_,i)=>i); NAMES=STEP_NAMES; PHASES=STEP_PHASE; }
+  sections=[...stepsMain.querySelectorAll('.step')]; LAST=sections.length-1;
+  rail.innerHTML='';
+  railBtns=NAMES.map((n,i)=>{
+    const li=document.createElement('li'); const b=document.createElement('button');
+    b.type='button'; b.id='rail-'+i; b.setAttribute('aria-label','Ir a: '+n);
+    b.innerHTML=`<span>${n}</span><b></b>`;
+    b.addEventListener('click',()=>window.scrollTo({top:sections[i].offsetTop, behavior: reduced?'auto':'smooth'}));
+    if(i>0 && PHASES[i]!==PHASES[i-1] || i===1){ const h=document.createElement('li'); h.className='rail-ph'; h.textContent=PHASES[i]; h.setAttribute('aria-hidden','true'); rail.appendChild(h); }
+    li.appendChild(b); rail.appendChild(li); return b;
+  });
+  sheetProg.innerHTML='';
+  progBtns=NAMES.map((n,i)=>{
+    const b=document.createElement('button'); b.type='button'; b.id='prog-'+i; b.setAttribute('aria-label','Paso: '+n);
+    if(i>1 && PHASES[i]!==PHASES[i-1]) b.classList.add('ph-start');
+    b.innerHTML='<b></b>'; b.addEventListener('click',()=>goTo(i)); sheetProg.appendChild(b); return b;
+  });
+  try{ lastActive=-1; }catch(e){}
+  document.body.dataset.mode=MODE;
+  document.getElementById('modeOut').textContent=MODE==='obra'?'Obra nueva':'Particular';
+  document.querySelectorAll('[data-mode]').forEach(b=>{ if(b.tagName==='BUTTON') b.setAttribute('aria-pressed',String(b.dataset.mode===MODE)); });
+  window.scrollTo(0,0); activeSec=0; cur=0;
+  if(stepper) goTo(0,true); else { readScroll(); tNow=tTarget; }
+}
+document.querySelectorAll('button[data-mode]').forEach(b=>b.addEventListener('click',()=>{ if(b.dataset.mode!==MODE) buildSteps(b.dataset.mode); }));
+// enlace directo a la versión de obra: ...?v=obra
+buildSteps(new URLSearchParams(location.search).get('v')==='obra'?'obra':'particular');
 addEventListener('keydown',e=>{ if(!intro.hidden && (e.key==='Enter'||e.key==='Escape')) closeIntro(); });
 introGo.focus({preventScroll:true});
 
@@ -2162,7 +2274,7 @@ function update(t){
     L.el.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
   }
 
-  const active=Math.round(t);
+  const active=activeSec;
   if(active!==lastActive){
     railBtns.forEach((b,i)=>{ b.classList.toggle('on',i===active); b.classList.toggle('done',i<active); if(i===active) b.setAttribute('aria-current','step'); else b.removeAttribute('aria-current'); });
     lastActive=active;
