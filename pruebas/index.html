@@ -1962,6 +1962,15 @@ new GLTFLoader().load(ASSET+'bag.glb',gl=>{
   if(src.index) g.setIndex(src.index.clone()); g.computeVertexNormals();
   [bagTop,bagBot].forEach(b=>{ b.pillow.geometry=g; });
 },undefined,()=>{});
+// naranjos en la acera de enfrente (modelados en Blender: tronco con ramas, copa de hojas recortadas y naranjas)
+new GLTFLoader().load(ASSET+'naranjo.glb',gl=>{
+  const t=gl.scene;
+  t.traverse(o=>{ if(!o.isMesh) return; o.castShadow=false; o.receiveShadow=false; const m=o.material;
+    if(m.map){ m.alphaTest=0.45; m.transparent=false; m.side=THREE.DoubleSide; m.roughness=0.75; m.envMapIntensity=0.6; } else if(!o.geometry.attributes.color && m.color.r<0.5 && m.color.r>m.color.b){ m.color.set(0x3b2f25); m.roughness=0.95; } });
+  [[-2.5,0.2,1],[8.6,1.9,0.9]].forEach(([x,ry,sc],k)=>{ const c=k?t.clone():t; c.position.set(x,ROAD_Y+0.14,-8.2); c.rotation.y=ry; c.scale.setScalar(sc); scene.add(c);
+    const pit=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.03,1.2),M.stone); pit.position.set(x,ROAD_Y+0.13,-8.2); scene.add(pit);
+    const soil=new THREE.Mesh(new THREE.BoxGeometry(1.04,0.03,1.04),M.soil); soil.position.set(x,ROAD_Y+0.138,-8.2); scene.add(soil); });
+},undefined,()=>{});
 photoSet('red_brick',1/1.1,[M.brickFac],{tint:0xe6dccf,hi:false});
 photoSet('plaster',1/2.2,[M.paintWhite],{tint:0xf4f1ea});
 photoSet('screed',2/3,[M.slab],{tint:0xeeebe6});
