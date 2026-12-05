@@ -2525,9 +2525,9 @@ function stillUpdate(){
   const now=performance.now();
   if(Math.abs(tNow-lastT)>0.0004||view.yaw||view.pitch||view.zoom!==1||ptrs.size){ lastMoveAt=now; lastT=tNow; }
   const ti=Math.round(tNow), r=canvas.getBoundingClientRect();
-  const shift=stepper?0:Math.min(r.width*0.14,230), ratio=stepper?0.95:2.4;   // desplazamiento de la cámara en ordenador (setViewOffset)
+  const shift=stepper?0:Math.min(r.width*0.14,230), ratio=stepper?1.6:2.4;   // desplazamiento de la cámara en ordenador (setViewOffset)
   const fits=r.height*ratio>=r.width+2*shift+2;
-  const ok=!stepper&&curModel==='MH3'&&curColor==='9016'&&!S.split&&STILLS.has(ti)&&Math.abs(tNow-ti)<0.02&&!anim&&now-lastMoveAt>300&&fits;
+  const ok=curModel==='MH3'&&curColor==='9016'&&!S.split&&STILLS.has(ti)&&Math.abs(tNow-ti)<0.02&&!anim&&now-lastMoveAt>300&&fits;
   if(!ok){ if(still.classList.contains('on')) still.classList.remove('on'); stillWant=-1; return; }
   if(stillWant===ti) return;
   stillWant=ti; document.documentElement.style.setProperty('--stillShift',shift+'px');
