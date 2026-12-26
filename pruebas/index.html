@@ -2180,7 +2180,7 @@ const mqMobile=matchMedia('(max-width:760px)');
 function applyMode(){
   const on=mqMobile.matches;
   if(on===stepper) return;
-  stepper=on; document.body.classList.toggle('stepper',on);
+  stepper=on; document.body.classList.toggle('stepper',on); setTimeout(syncPlay,0);
   if(on){ goTo(activeSec,true); syncSheetH(); }
   else { anim=null; readScroll(); }
   resize();
@@ -2550,7 +2550,8 @@ const STILL_V='5', stillSrc=(t,ab='')=>ASSET+'renders/'+(stepper?'m':'d')+'/s'+S
 const isSplitT=t=>t>=14&&t<=16;
 let stillKey='', stillTop=0, stillAt=0, stillOn=false;
 const stillBad=new Set(), stillCache=new Map();
-function photoMode(){ return curModel==='MH3'&&curColor==='9016'&&!stillBad.has(TK[activeSec]); }
+// en ordenador manda la animación con el scroll: sin fotos hasta que estén todos sus vídeos ("desk" en clips.json)
+function photoMode(){ return (stepper||!!CLIPS.desk)&&curModel==='MH3'&&curColor==='9016'&&!stillBad.has(TK[activeSec]); }
 function stillLoad(t){   // descarga y decodifica antes de fundir: nunca se ve a medio cargar
   const k=(stepper?'m':'d')+t; if(stillCache.has(k)) return stillCache.get(k);
   const pr=Promise.all((isSplitT(t)?['a','b']:['']).map(ab=>{ const im=new Image(); im.src=stillSrc(t,ab); return im.decode().then(()=>im.src); }));
