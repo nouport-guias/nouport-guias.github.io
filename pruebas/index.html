@@ -49,8 +49,10 @@ body{
 }
 #scene{position:fixed; inset:0; width:100%; height:100%; display:block; z-index:0}
 #still{position:fixed; top:0; left:50%; height:100%; width:auto; max-width:none; z-index:0; pointer-events:none; opacity:0; transform:translateX(calc(-50% + var(--stillShift,0px))); transition:opacity .15s}
-#still.on{opacity:1; transition:opacity .6s ease}
-html.snap{scroll-snap-type:y proximity} html.snap .step{scroll-snap-align:start}
+#still.on{opacity:1; transition:opacity .7s ease}
+.still-pane{position:fixed; z-index:0; overflow:hidden; pointer-events:none; opacity:0; transition:opacity .15s}
+.still-pane.on{opacity:1; transition:opacity .7s ease}
+.still-pane img{position:absolute; top:0; left:50%; height:100%; width:auto; min-width:100%; max-width:none; object-fit:cover; transform:translateX(-50%)}
 #vig{position:fixed; inset:0; z-index:1; pointer-events:none; background:radial-gradient(ellipse 75% 70% at 55% 50%, transparent 55%, rgba(12,14,16,.22) 100%)}
 #labels{position:fixed; inset:0; pointer-events:none; z-index:1; overflow:hidden}
 .lbl{
@@ -370,7 +372,8 @@ body.stepper .sheet{border-radius:22px 22px 0 0; border-top:0; box-shadow:0 -1px
 
 <div style="position:fixed;z-index:50;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 6px);background:#d23b2f;color:#fff;font:600 11px/1 system-ui,sans-serif;letter-spacing:.12em;padding:5px 10px;border-radius:999px;pointer-events:none">VERSIÓN DE PRUEBAS</div>
 <canvas id="scene" aria-label="Escena 3D del montaje de la puerta"></canvas>
-<img id="still" alt="" aria-hidden="true" decoding="async">
+<img id="still" alt="" aria-hidden="true">
+<div class="still-pane" id="stillA" aria-hidden="true"><img alt=""></div><div class="still-pane" id="stillB" aria-hidden="true"><img alt=""></div>
 <div id="vig" aria-hidden="true"></div>
 <div id="labels" aria-hidden="true"></div>
 <div class="brand" role="img" aria-label="Nouport singular doors"><span class="logo">NOUP<i></i>RT</span><span class="tag">singular doors</span></div>
@@ -757,13 +760,17 @@ const sun = new THREE.DirectionalLight(0xfff1df, 2.3);
 sun.position.set(-3.2, 5.0, 1.2);
 sun.castShadow = true;
 sun.shadow.mapSize.set(SMALL?2048:4096,SMALL?2048:4096);
-sun.shadow.camera.left=-3; sun.shadow.camera.right=3; sun.shadow.camera.top=3.4; sun.shadow.camera.bottom=-1.2;
-sun.shadow.camera.near=0.5; sun.shadow.camera.far=12;
+{ const e=SMALL?3.2:4.7; sun.shadow.camera.left=-e; sun.shadow.camera.right=e; sun.shadow.camera.top=e; sun.shadow.camera.bottom=-e; }
+sun.shadow.camera.near=0.5; sun.shadow.camera.far=24;
 sun.shadow.bias=-0.0005; sun.shadow.normalBias=0.022; sun.shadow.radius=3;
 scene.add(sun); scene.add(sun.target);
 // rebote del suelo: ilumina las caras que miran hacia abajo (techo del hueco, bajos de las piezas)
 const bounce=new THREE.DirectionalLight(0xe6e0d6,0.55); bounce.position.set(0.4,-3,-0.6); scene.add(bounce);
 const fill = new THREE.DirectionalLight(0xdfe8ff, 0.45); fill.position.set(3,2,4); scene.add(fill);
+// recortes de luz: no se ven, solo proyectan sombra (ventanal por dentro, hojas de los árboles por fuera)
+const goboMat=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,side:THREE.DoubleSide}), goboIn=new THREE.Group(), goboOut=new THREE.Group(); scene.add(goboIn,goboOut);
+{ const pl=(z0,z1,y0,y1)=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(z1-z0,y1-y0),goboMat); m.rotation.y=Math.PI/2; m.position.set(-4.198,(y0+y1)/2,(z0+z1)/2); m.castShadow=true; m.name='rtOnly_gobo'; goboIn.add(m); };
+  let pv=-3; [[1.49,2.29],[2.37,3.17],[3.84,4.64],[4.72,5.52]].forEach(([a,b])=>{ pl(pv,a,-6,9); pl(a,b,-6,1.19); pl(a,b,2.64,9); pv=b; }); pl(pv,14,-6,9); }
 const inside = new THREE.PointLight(0xfff4e6, 6, 6, 2); inside.position.set(0.4,2.3,-1.8); scene.add(inside);
 
 /* ---------- procedural textures ---------- */
@@ -1951,7 +1958,7 @@ function photoSet(name,rep,mats,opt={}){
     });
   }).catch(()=>{}).finally(loadDone);
 }
-photoSet('plaster',0.96/2.0,[M.render],{tint:0xe9e6e1});
+photoSet('plaster',0.96/2.0,[M.render],{tint:0xf3f1ee,boost:1.12});
 photoSet('monocapa',0.96/1.2,[M.monocapa],{tint:0xe2e8ee,ns:1.1,boost:1.4});
 photoSet('asphalt',1,[M.asphalt],{tint:0xd8d8d8,hi:false});
 photoSet('pavers',1.25,[M.pavers],{tint:0xb4bcc4});
@@ -1972,6 +1979,12 @@ new GLTFLoader().load(ASSET+'naranjo.glb',gl=>{
   const t=gl.scene;
   t.traverse(o=>{ if(!o.isMesh) return; o.castShadow=false; o.receiveShadow=false; const m=o.material;
     if(m.map){ m.alphaTest=0.45; m.transparent=false; m.side=THREE.DoubleSide; m.roughness=0.75; m.envMapIntensity=0.6; } else if(!o.geometry.attributes.color && m.color.r<0.5 && m.color.r>m.color.b){ m.color.set(0x3b2f25); m.roughness=0.95; } });
+  t.traverse(o=>{ if(!o.isMesh||!o.material.map) return;   // las mismas hojas, aclaradas, dan la sombra sobre la fachada
+    const src=o.geometry.index?o.geometry.toNonIndexed():o.geometry, pa=src.attributes.position, keep=[]; let seed=7; const rn=()=>(seed=(seed*16807)%2147483647)/2147483647;
+    for(let i=0;i+5<pa.count;i+=6) if(rn()>0.8) for(let j=0;j<6;j++) keep.push(i+j);
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(keep.flatMap(i=>[pa.getX(i),pa.getY(i),pa.getZ(i)]),3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(keep.flatMap(i=>[src.attributes.uv.getX(i),src.attributes.uv.getY(i)]),2)); g.center();
+    const dm=new THREE.MeshBasicMaterial({map:o.material.map,alphaTest:0.4,colorWrite:false,depthWrite:false,side:THREE.DoubleSide}), d=new THREE.Vector3(-3.2,5,-3).normalize();
+    [[3.0,2.55,.85],[-3.3,2.6,.95]].forEach(([x,y,z])=>{ const m=new THREE.Mesh(g,dm); m.position.set(x,y,-.12).addScaledVector(d,5.2); m.scale.setScalar(z); m.castShadow=true; m.name='rtOnly_gobo'; goboOut.add(m); }); });
   [[-2.5,0.2,1],[8.6,1.9,0.9]].forEach(([x,ry,sc],k)=>{ const c=k?t.clone():t; c.position.set(x,ROAD_Y+0.14,-8.2); c.rotation.y=ry; c.scale.setScalar(sc); scene.add(c);
     const pit=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.03,1.2),M.stone); pit.position.set(x,ROAD_Y+0.13,-8.2); scene.add(pit);
     const soil=new THREE.Mesh(new THREE.BoxGeometry(1.04,0.03,1.04),M.soil); soil.position.set(x,ROAD_Y+0.138,-8.2); scene.add(soil); });
@@ -1979,7 +1992,7 @@ new GLTFLoader().load(ASSET+'naranjo.glb',gl=>{
 photoSet('red_brick',1/1.1,[M.brickFac],{tint:0xe6dccf,hi:false});
 photoSet('plaster',1/2.2,[M.paintWhite],{tint:0xf4f1ea});
 photoSet('screed',2/3,[M.slab],{tint:0xeeebe6});
-photoSet('screed',1,[M.screed],{tint:0xffffff});
+photoSet('screed',1,[M.screed],{tint:0xfff0dc,boost:1.1});
 pending++;
 new RGBELoader().load(ASSET+'sky.hdr',t=>{
   t.mapping=THREE.EquirectangularReflectionMapping;
@@ -2061,8 +2074,8 @@ function readScroll(){
   tTarget=TK[i]+(TK[i+1]-TK[i])*f; activeSec=f>0.5?i+1:i;
   if(mobile && picker.classList.contains('open')) togglePicker(false);
 }
-let lastScrollSec=-1;
-function onScroll(){ if(!stepper){ readScroll(); if(activeSec!==lastScrollSec){ lastScrollSec=activeSec; viewBack(); } } }
+let lastScrollSec=-1, scrollAt=0;
+function onScroll(){ if(!stepper){ scrollAt=performance.now(); readScroll(); if(activeSec!==lastScrollSec){ lastScrollSec=activeSec; viewBack(); } } }
 const picker=document.getElementById('picker'), pickToggle=document.getElementById('pickToggle');
 function togglePicker(open){ picker.classList.toggle('open',open); pickToggle.setAttribute('aria-expanded',String(open)); }
 pickToggle.addEventListener('click',()=>togglePicker(!picker.classList.contains('open')));
@@ -2162,7 +2175,7 @@ const mqMobile=matchMedia('(max-width:760px)');
 function applyMode(){
   const on=mqMobile.matches;
   if(on===stepper) return;
-  stepper=on; document.body.classList.toggle('stepper',on); document.documentElement.classList.toggle('snap',!on);
+  stepper=on; document.body.classList.toggle('stepper',on);
   if(on){ goTo(activeSec,true); syncSheetH(); }
   else { anim=null; readScroll(); }
   resize();
@@ -2308,7 +2321,9 @@ function update(t){
     } }
   if(mobile){ const d=camPos.distanceTo(camTgt); camPos.sub(camTgt).multiplyScalar(clamp(2.9/d,0.72,1.15)).add(camTgt); }
   // el sol entra rasante por la cara de la pared que estamos mirando (fuera o dentro)
-  { const k=THREE.MathUtils.smoothstep(camPos.z,-0.5,0.5); sun.position.set(-3.2,5.0,THREE.MathUtils.lerp(-3.0,2.8,k)); sun.intensity=THREE.MathUtils.lerp(1.8,2.3,k); bounce.position.z=THREE.MathUtils.lerp(-0.6,0.6,k); }
+  { const k=THREE.MathUtils.smoothstep(camPos.z,-0.5,0.5); // por fuera, sol alto y rasante; por dentro, sol bajo que entra por un ventanal (misma luz que las fotos)
+    sun.position.set(THREE.MathUtils.lerp(-4.8,-7.9,k),THREE.MathUtils.lerp(7.5,4.18,k),THREE.MathUtils.lerp(-4.5,7.04,k));
+    sun.intensity=THREE.MathUtils.lerp(2.9,3.6,k); hemi.intensity=THREE.MathUtils.lerp(.62,1.35,k); goboIn.visible=k>0.5; goboOut.visible=k<=0.5; bounce.position.z=THREE.MathUtils.lerp(-0.6,0.6,k); }
   if(!S.split) applyView();
   camera.position.copy(camPos); camera.lookAt(camTgt);
   // pantalla partida mientras se inflan las bolsas
@@ -2507,6 +2522,7 @@ function loop(){
       if(k>=1) anim=null;
     }
   } else {
+    if(performance.now()-scrollAt>380) tTarget=TK[activeSec];   // parado: la animación acaba en el paso que se está leyendo
     tNow = reduced ? tTarget : tNow+(tTarget-tNow)*0.1;
     if(Math.abs(tTarget-tNow)<0.0005) tNow=tTarget;
   }
@@ -2516,25 +2532,33 @@ function loop(){
   requestAnimationFrame(loop);
 }
 /* ---------- foto renderizada en Blender (Cycles) al terminar cada paso ---------- */
-// Misma cámara que la escena: al quedarse quieto en un paso, la animación se funde con su render fotorrealista
-const STILLS=new Set([0,1,2,3,4,5,6,7,10,11,12,13,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32]);
-const still=document.getElementById('still'); let stillT=-1, stillWant=-1, lastMoveAt=0, lastT=-1;
-still.addEventListener('load',()=>{ if(stillWant===stillT) still.classList.add('on'); });
-still.addEventListener('error',()=>{ stillT=-1; still.classList.remove('on'); });
+// Misma cámara que la escena: al quedarse quieto en un paso, la animación se funde con su foto. En los pasos de
+// pantalla partida hay dos fotos, una por panel.
+const still=document.getElementById('still'), stillAB=[document.getElementById('stillA'),document.getElementById('stillB')];
+const STILL_V='3', stillSrc=(t,ab='')=>ASSET+'renders/'+(stepper?'m':'d')+'/s'+String(t).padStart(2,'0')+ab+'.webp?v='+STILL_V;
+const isSplitT=t=>t>=14&&t<=16;
+let stillKey='', stillOn=false, lastMoveAt=0, lastT=-1;
+const stillCache=new Map();
+function stillLoad(t){   // precarga y decodifica antes de fundir: nunca se ve a medio cargar
+  if(t<0||t>32) return Promise.reject();
+  const k=(stepper?'m':'d')+t; if(stillCache.has(k)) return stillCache.get(k);
+  const pr=Promise.all((isSplitT(t)?['a','b']:['']).map(ab=>{ const im=new Image(); im.src=stillSrc(t,ab); return im.decode().then(()=>im.src); }));
+  pr.catch(()=>{}); stillCache.set(k,pr); if(stillCache.size>8) stillCache.delete(stillCache.keys().next().value); return pr;
+}
+function stillHide(){ if(!stillOn&&!stillKey) return; stillOn=false; stillKey=''; still.classList.remove('on'); stillAB.forEach(d=>d.classList.remove('on')); }
 function stillUpdate(){
   const now=performance.now();
   if(Math.abs(tNow-lastT)>0.0004||view.yaw||view.pitch||view.zoom!==1||ptrs.size){ lastMoveAt=now; lastT=tNow; }
-  const ti=Math.round(tNow), r=canvas.getBoundingClientRect();
-  const shift=stepper?0:Math.min(r.width*0.14,230), ratio=stepper?1.6:2.4;   // desplazamiento de la cámara en ordenador (setViewOffset)
-  const fits=r.height*ratio>=r.width+2*shift+2;
-  const ok=curModel==='MH3'&&curColor==='9016'&&!S.split&&STILLS.has(ti)&&Math.abs(tNow-ti)<0.02&&!anim&&now-lastMoveAt>300&&fits;
-  if(!ok){ if(still.classList.contains('on')) still.classList.remove('on'); stillWant=-1; return; }
-  if(stillWant===ti) return;
-  stillWant=ti; document.documentElement.style.setProperty('--stillShift',shift+'px');
-  const src=ASSET+'renders/'+(stepper?'m':'d')+'/s'+String(ti).padStart(2,'0')+'.webp';
-  if(stillT===ti && still.complete && still.naturalWidth){ still.classList.add('on'); }
-  else { stillT=ti; still.classList.remove('on'); still.src=src; }
-  if(STILLS.has(ti+1)) new Image().src=ASSET+'renders/'+(stepper?'m':'d')+'/s'+String(ti+1).padStart(2,'0')+'.webp';   // precarga el siguiente
+  const ti=Math.round(tNow), r=canvas.getBoundingClientRect(), shift=stepper?0:Math.min(r.width*0.14,230), sp=isSplitT(ti);
+  const fits=sp||r.height*(stepper?1.6:2.4)>=r.width+2*shift+2;
+  if(!(curModel==='MH3'&&curColor==='9016'&&Math.abs(tNow-ti)<0.004&&!anim&&now-lastMoveAt>160&&fits)){ stillHide(); return; }
+  const key=(stepper?'m':'d')+ti+'|'+Math.round(r.width)+'x'+Math.round(r.height); if(key===stillKey) return;
+  stillHide(); stillKey=key;
+  stillLoad(ti).then(src=>{ if(stillKey!==key) return; stillOn=true;
+    if(sp) panes().forEach((pn,k)=>{ const d=stillAB[k]; Object.assign(d.style,{left:(r.left+pn.x)+'px',top:(r.top+pn.y)+'px',width:pn.w+'px',height:pn.h+'px'}); d.firstElementChild.src=src[k]; d.classList.add('on'); });
+    else { document.documentElement.style.setProperty('--stillShift',shift+'px'); still.src=src[0]; still.classList.add('on'); }
+  }).catch(()=>{});
+  const nx=TK[Math.min(LAST,activeSec+1)]; if(nx!==ti) stillLoad(nx).catch(()=>{});
 }
 loop();
 </script>
