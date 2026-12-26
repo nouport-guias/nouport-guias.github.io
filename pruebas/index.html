@@ -2569,7 +2569,8 @@ function startClip(t,ask){   // devuelve false si este paso no tiene vídeo
   const v=clipVideo(t), c=clip={t,d,v,ready:false}; const end=()=>{ if(clip===c) stopClip(); };
   v.onended=end; v.onerror=end; try{ v.currentTime=0; }catch(e){}
   setTimeout(()=>{ if(clip===c&&!c.ready) end(); },ask?8000:3000);   // red lenta: se queda la foto y no se espera más
-  const pr=v.play(); if(pr) pr.then(()=>{ if(clip===c) c.ready=true; }).catch(end); return true;
+  const pr=v.play(); if(pr) pr.then(()=>{ if(clip===c) c.ready=true; }).catch(end);
+  setTimeout(end,(d.t.length/CLIP_FPS)*1000+(ask?11000:6000)); return true;   // si se corta a medias (red, cambio de app), vuelve a la foto
 }
 function stopClip(){ if(!clip) return; const c=clip; clip=null; c.v.onended=c.v.onerror=null; tNow=tTarget=TK[activeSec]; setTimeout(()=>{ if(!clip||clip.v!==c.v) c.v.pause(); },700); }
 function clipT(){ const a=clip.d.t, x=clamp(clip.v.currentTime*CLIP_FPS,0,a.length-1), i=Math.floor(x), t=a[i]+((a[i+1]??a[i])-a[i])*(x-i); return isSplitT(clip.t)?Math.max(t,13.03):t; }
@@ -2597,9 +2598,9 @@ function stillUpdate(){
   const c=clip&&clip.ready?clip:null;
   (c?Promise.resolve(clipSrc(c)):stillLoad(ti)).then(src=>{ if(stillKey!==key) return;
     if(same){ stillFill(layers[stillTop],ti,src,r); layers[stillTop].classList.add('on'); }   // solo ha cambiado el tamaño
-    else { const old=layers[stillTop]; stillTop=1-stillTop; const l=layers[stillTop]; l.style.transition='none'; l.classList.remove('on'); stillFill(l,ti,src,r);
+    else { const old=layers[stillTop]; stillTop=1-stillTop; const l=layers[stillTop]; old.style.transition='none'; l.style.transition='none'; l.classList.remove('on'); stillFill(l,ti,src,r);
       l.style.zIndex=1; old.style.zIndex=0; void l.offsetWidth; l.style.transition='opacity .55s ease'; l.classList.add('on');
-      setTimeout(()=>{ if(layers[stillTop]===l&&stillOn){ old.style.transition='none'; old.classList.remove('on'); } },650); }
+      const quit=()=>{ if(layers[stillTop]!==l||!stillOn) return; if(+getComputedStyle(l).opacity<.99){ setTimeout(quit,80); return; } old.style.transition='none'; old.classList.remove('on'); }; setTimeout(quit,650); }
     stillOn=true; stillAt=performance.now();
   }).catch(()=>{ if(stillKey===key){ stillBad.add(ti); stillHide(); } });
   if(!c){ const n=TK[activeSec+1]; if(n!==undefined&&clipData(n)) clipVideo(n); syncPlay(); }
