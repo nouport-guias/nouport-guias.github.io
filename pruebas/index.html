@@ -48,11 +48,9 @@ body{
   overflow-x:hidden;
 }
 #scene{position:fixed; inset:0; width:100%; height:100%; display:block; z-index:0}
-.still-layer{position:fixed; z-index:0; overflow:hidden; pointer-events:none; opacity:0}
-.still-layer.on{opacity:1}
-.still-layer .pn{position:absolute; overflow:hidden}
-.still-layer img,.still-layer video,.still-layer canvas{position:absolute; max-width:none; transform:translate(-50%,-50%)}
-#labels.wait{opacity:0} #labels{transition:opacity .25s}
+#still{position:fixed; top:0; left:50%; height:100%; width:auto; max-width:none; z-index:0; pointer-events:none; opacity:0; transform:translateX(calc(-50% + var(--stillShift,0px))); transition:opacity .15s}
+#still.on{opacity:1; transition:opacity .6s ease}
+html.snap{scroll-snap-type:y proximity} html.snap .step{scroll-snap-align:start}
 #vig{position:fixed; inset:0; z-index:1; pointer-events:none; background:radial-gradient(ellipse 75% 70% at 55% 50%, transparent 55%, rgba(12,14,16,.22) 100%)}
 #labels{position:fixed; inset:0; pointer-events:none; z-index:1; overflow:hidden}
 .lbl{
@@ -218,6 +216,7 @@ body.stepper .d-only{display:none} body.stepper .m-only{display:inline}
 .sheet{display:none}
 body.stepper{overflow:hidden; height:100dvh; overscroll-behavior:none}
 body.stepper main{display:none}
+body.stepper #still{top:var(--top); height:calc(100dvh - var(--top) - var(--sheetH,320px) + 14px)}
 body.stepper #scene, body.stepper #labels, body.stepper #vig{top:var(--top); left:0; right:0; bottom:auto; height:calc(100dvh - var(--top) - var(--sheetH,320px) + 14px)}
 body.stepper #scene{touch-action:none}
 #scene{cursor:grab} #scene.dragging{cursor:grabbing}
@@ -225,12 +224,10 @@ body.stepper #scene{touch-action:none}
 .viewctl button{all:unset; cursor:pointer; width:40px; height:40px; border-radius:12px; display:grid; place-items:center; background:var(--surface); color:var(--ink); border:1px solid var(--line); box-shadow:var(--shadow); font:700 20px/1 var(--font-display,system-ui)}
 .viewctl button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 .viewctl #viewReset{width:auto; padding:0 12px; font-size:13px; letter-spacing:.04em; opacity:0; pointer-events:none; transition:opacity .25s}
-.viewctl #playBtn{width:auto; padding:0 14px; font-size:13px; letter-spacing:.02em}
-body.stepper .viewctl #playBtn,body.first .viewctl #playBtn,body.noclip .viewctl #playBtn{display:none}
 .viewctl.moved #viewReset{opacity:1; pointer-events:auto}
 body.stepper .viewctl{right:10px; bottom:calc(var(--sheetH,320px) + 2px)}
 body.stepper .viewctl button{width:36px; height:36px; font-size:18px}
-.splitting .viewctl button:not(#playBtn){display:none}
+.splitting .viewctl{opacity:0; pointer-events:none}
 body.stepper .sheet{
   display:flex; flex-direction:column; gap:10px; position:fixed; z-index:5; left:0; right:0; bottom:0; max-height:52dvh;
   background:var(--surface); border-top:1px solid var(--line); border-radius:16px 16px 0 0; box-shadow:0 -10px 30px rgba(20,25,30,.12);
@@ -373,7 +370,7 @@ body.stepper .sheet{border-radius:22px 22px 0 0; border-top:0; box-shadow:0 -1px
 
 <div style="position:fixed;z-index:50;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 6px);background:#d23b2f;color:#fff;font:600 11px/1 system-ui,sans-serif;letter-spacing:.12em;padding:5px 10px;border-radius:999px;pointer-events:none">VERSIÓN DE PRUEBAS</div>
 <canvas id="scene" aria-label="Escena 3D del montaje de la puerta"></canvas>
-<div class="still-layer" id="still1" aria-hidden="true"></div><div class="still-layer" id="still2" aria-hidden="true"></div>
+<img id="still" alt="" aria-hidden="true" decoding="async">
 <div id="vig" aria-hidden="true"></div>
 <div id="labels" aria-hidden="true"></div>
 <div class="brand" role="img" aria-label="Nouport singular doors"><span class="logo">NOUP<i></i>RT</span><span class="tag">singular doors</span></div>
@@ -662,13 +659,13 @@ body.stepper .sheet{border-radius:22px 22px 0 0; border-top:0; box-shadow:0 -1px
     <ul class="intro-tips">
       <li><span class="ic">✥</span><span><b>Arrastra</b> la imagen para mirar desde otro ángulo y <span class="m-only"><b>pellizca</b></span><span class="d-only">usa <b>+ / −</b></span> para acercar. Al cambiar de paso vuelve sola a su sitio.</span></li>
       <li><span class="ic">←</span><span><span class="m-only">Pulsa <b>Siguiente</b> o desliza rápido la imagen para avanzar.</span><span class="d-only"><b>Baja con la rueda</b> del ratón o toca la barra de la derecha para avanzar.</span></span></li>
-      <li><span class="ic">▶</span><span><span class="m-only">Pulsa <b>▶</b></span><span class="d-only">Pulsa <b>Ver movimiento</b></span> para ver cómo se hace ese paso.</span></li>
+      <li><span class="ic">↻</span><span><span class="m-only">Pulsa <b>↻</b> para ver otra vez la animación de un paso.</span><span class="d-only">Cada paso se monta delante de ti; sube y baja para repetirlo.</span></span></li>
       <li><span class="ic">▾</span><span>Elige tu <b>modelo y acabado</b> Nouport en el selector.</span></li>
     </ul>
     <button type="button" class="btn primary" id="introGo">Empezar</button>
   </div>
 </div>
-<div class="viewctl" id="viewCtl" role="group" aria-label="Vista"><button type="button" id="playBtn">▶ Ver movimiento</button><button type="button" id="viewReset" aria-label="Volver a la vista del paso">⟲ Vista del paso</button><button type="button" id="zoomOut" aria-label="Alejar">−</button><button type="button" id="zoomIn" aria-label="Acercar">+</button></div>
+<div class="viewctl" id="viewCtl" role="group" aria-label="Vista"><button type="button" id="viewReset" aria-label="Volver a la vista del paso">⟲ Vista del paso</button><button type="button" id="zoomOut" aria-label="Alejar">−</button><button type="button" id="zoomIn" aria-label="Acercar">+</button></div>
 <div class="load-pill" id="loadPill" role="status">Cargando texturas reales…</div>
 <div class="swipe-hint" id="swipeHint">← Desliza la imagen para cambiar de paso →</div>
 <section class="sheet" id="sheet" aria-label="Instrucciones">
@@ -677,7 +674,7 @@ body.stepper .sheet{border-radius:22px 22px 0 0; border-top:0; box-shadow:0 -1px
   <div class="sheet-body" id="sheetBody" aria-live="polite"></div>
   <div class="sheet-nav">
     <button type="button" class="btn ghost" id="prevBtn">‹ Atrás</button>
-    <button type="button" class="btn icon" id="replayBtn" aria-label="Ver el movimiento del paso" title="Ver movimiento">▶</button>
+    <button type="button" class="btn icon" id="replayBtn" aria-label="Repetir la animación del paso" title="Repetir">↻</button>
     <button type="button" class="btn primary" id="nextBtn">Siguiente ›</button>
   </div>
 </section>
@@ -716,19 +713,12 @@ catch(e){
   document.body.appendChild(d); throw e;
 }
 const SMALL=matchMedia('(max-width:760px)').matches;
-/* calidad según el equipo: 0 todo · 1 sin oclusión · 2 sin efectos · 3 y 4 menos resolución. Baja sola si va lento y se recuerda */
-const Q={lv:0,max:4,sum:0,n:0};
-{ const gl=renderer.getContext(), x=gl.getExtension('WEBGL_debug_renderer_info'); let g=''; try{ g=String(gl.getParameter(x?x.UNMASKED_RENDERER_WEBGL:gl.RENDERER)); }catch(e){}
-  Q.gpu=g; if(/swiftshader|llvmpipe|basic render|software/i.test(g)) Q.lv=4; else if(!SMALL&&(/intel|mali|adreno|powervr|vega \d|radeon\(tm\) graphics|radeon graphics/i.test(g)||(navigator.hardwareConcurrency||8)<=4)) Q.lv=2;
-  try{ Q.lv=Math.max(Q.lv,Math.min(Q.max,+localStorage.getItem('nq')||0)); }catch(e){} }
-const qRatio=()=>SMALL?Math.min(devicePixelRatio,[2,1.75,1.5,1.25,1][Q.lv]):Math.min(devicePixelRatio,[1.5,1.25,1,1,1][Q.lv])*[1,1,1,.8,.62][Q.lv];
-const qShadow=()=>[SMALL?2048:4096,2048,2048,1024,1024][Q.lv];
-renderer.setPixelRatio(qRatio());
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 1.15;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate=false;   // una vez por imagen, no una por cada pasada
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -766,18 +756,14 @@ const hemi=new THREE.HemisphereLight(0xeef2f6, 0x9a958e, 0.5); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1df, 2.3);
 sun.position.set(-3.2, 5.0, 1.2);
 sun.castShadow = true;
-sun.shadow.mapSize.set(qShadow(),qShadow());
-{ const e=SMALL?3.2:4.7; sun.shadow.camera.left=-e; sun.shadow.camera.right=e; sun.shadow.camera.top=e; sun.shadow.camera.bottom=-e; }
-sun.shadow.camera.near=0.5; sun.shadow.camera.far=24;
+sun.shadow.mapSize.set(SMALL?2048:4096,SMALL?2048:4096);
+sun.shadow.camera.left=-3; sun.shadow.camera.right=3; sun.shadow.camera.top=3.4; sun.shadow.camera.bottom=-1.2;
+sun.shadow.camera.near=0.5; sun.shadow.camera.far=12;
 sun.shadow.bias=-0.0005; sun.shadow.normalBias=0.022; sun.shadow.radius=3;
 scene.add(sun); scene.add(sun.target);
 // rebote del suelo: ilumina las caras que miran hacia abajo (techo del hueco, bajos de las piezas)
 const bounce=new THREE.DirectionalLight(0xe6e0d6,0.55); bounce.position.set(0.4,-3,-0.6); scene.add(bounce);
 const fill = new THREE.DirectionalLight(0xdfe8ff, 0.45); fill.position.set(3,2,4); scene.add(fill);
-// recortes de luz: no se ven, solo proyectan sombra (ventanal por dentro, hojas de los árboles por fuera)
-const goboMat=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,side:THREE.DoubleSide}), goboIn=new THREE.Group(), goboOut=new THREE.Group(); scene.add(goboIn,goboOut);
-{ const pl=(z0,z1,y0,y1)=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(z1-z0,y1-y0),goboMat); m.rotation.y=Math.PI/2; m.position.set(-4.198,(y0+y1)/2,(z0+z1)/2); m.castShadow=true; m.name='rtOnly_gobo'; goboIn.add(m); };
-  let pv=-3; [[1.49,2.29],[2.37,3.17],[3.84,4.64],[4.72,5.52]].forEach(([a,b])=>{ pl(pv,a,-6,9); pl(a,b,-6,1.19); pl(a,b,2.64,9); pv=b; }); pl(pv,14,-6,9); }
 const inside = new THREE.PointLight(0xfff4e6, 6, 6, 2); inside.position.set(0.4,2.3,-1.8); scene.add(inside);
 
 /* ---------- procedural textures ---------- */
@@ -1001,7 +987,6 @@ const floor=new THREE.Mesh(floorGeo,M.asphalt); floor.position.y=ROAD_Y; floor.r
 const wallMats=[M.render,M.render,M.render,M.render,M.render,M.render];
 // garras del premarco: 4 por lateral y 2 en el cabecero; la pared lleva un cajeado para cada una
 const GARRA_Y=[0.3,0.85,1.4,1.95], GARRA_X=[-0.3,0.3];
-const mortarFills=[];
 const PD=0.095, NW=0.1, NH=0.09;                 // fondo, entrada y alto de cada cajeado
 function wallSolid(x0,x1,y0,y1,z0,z1){
   const g=new THREE.BoxGeometry(x1-x0,y1-y0,z1-z0); g.translate((x0+x1)/2,(y0+y1)/2,(z0+z1)/2); worldUV(g,0.96);
@@ -1309,7 +1294,7 @@ function pocket(cx,cy,sx,sy){           // centro del cajeado y tamaño en x/y
   for(let i=0;i<fv.count;i++) if(fv.getZ(i)>PD){ const u=fv.getX(i)/(sx*0.53), v=fv.getY(i)/(sy*0.53), e=Math.max(0,1-Math.max(u*u,v*v));
     fv.setZ(i,PD+0.0003+0.0026*Math.sqrt(e)+0.0012*Math.random()*e); }   // máx. 4 mm: queda detrás del pladur (7,8 mm)
   fg.computeVertexNormals(); worldUV(fg,0.35);
-  const fill=new THREE.Mesh(fg,M.mortar); mortarFills.push(fill); fill.position.set(cx,cy,T/2-PD); fill.castShadow=true; fill.receiveShadow=true;
+  const fill=new THREE.Mesh(fg,M.mortar); fill.position.set(cx,cy,T/2-PD); fill.castShadow=true; fill.receiveShadow=true;
   [liner,cover,fill].forEach(m=>scene.add(m));
   pockets.push({liner,cover,fill,cx,cy});
 }
@@ -1811,7 +1796,7 @@ const botHL=new THREE.Mesh(botGeo,hlMat()); botHL.renderOrder=6; botHL.frustumCu
 const sagGeo=new THREE.BufferGeometry(); sagGeo.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(18),3));
 const sagHL=new THREE.Mesh(sagGeo,hlMat()); sagHL.renderOrder=6; sagHL.frustumCulled=false; frameG.add(sagHL);
 function updateHL(p){
-  const pulse=Q.lv>1?0.5:0.4+0.22*Math.sin(performance.now()*0.006);
+  const pulse=0.4+0.22*Math.sin(performance.now()*0.006);
   const fl=p[10]*(1-p[11]);
   const hd=p[11]*(1-p[12]);
   const lg=Math.max(p[17]*(1-p[18]), S.sp*0.8);
@@ -1906,7 +1891,7 @@ label('Marco a ras de suelo','hot',()=>[-0.25,-0.035,FZ],()=>S.p[10]*(1-S.p[11])
 label('empuja →','hot',()=>[Wi/2-0.1,BAG_TOP_Y,BAG_Z-0.09],()=>S.pushTop);
 label('← empuja','hot',()=>[-Wi/2+0.1,BAG_BOT_Y,BAG_Z-0.09],()=>S.pushBot);
 label('Aprieta la pera','quiet',()=>[-Wi/2-0.22,0.11,BAG_Z-0.33],()=>sub(S.p[14],.05,.2)*(1-sub(S.p[14],.8,1)));
-label('↑ la hoja sube','hot',()=>{ const v=new THREE.Vector3(XI-0.36,Hf-B-(stepper?0.42:0.2),DF/2+0.012); frameG.localToWorld(v); return [v.x,v.y,v.z]; },()=>S.up);
+label('↑ la hoja sube','hot',()=>{ const v=new THREE.Vector3(XI-0.36,Hf-B-0.2,DF/2+0.012); frameG.localToWorld(v); return [v.x,v.y,v.z]; },()=>S.up);
 
 const gapPos=(x)=>()=>{ const v=new THREE.Vector3(x,Hf-B-0.1,DF/2+0.012); frameG.localToWorld(v); return [v.x,v.y,v.z]; };
 const gapOp=()=>sub(S.p[9],.6,1)*(1-sub(S.p[19],0,.3));
@@ -1966,7 +1951,7 @@ function photoSet(name,rep,mats,opt={}){
     });
   }).catch(()=>{}).finally(loadDone);
 }
-photoSet('plaster',0.96/2.0,[M.render],{tint:0xf3f1ee,boost:1.12});
+photoSet('plaster',0.96/2.0,[M.render],{tint:0xe9e6e1});
 photoSet('monocapa',0.96/1.2,[M.monocapa],{tint:0xe2e8ee,ns:1.1,boost:1.4});
 photoSet('asphalt',1,[M.asphalt],{tint:0xd8d8d8,hi:false});
 photoSet('pavers',1.25,[M.pavers],{tint:0xb4bcc4});
@@ -1987,12 +1972,6 @@ new GLTFLoader().load(ASSET+'naranjo.glb',gl=>{
   const t=gl.scene;
   t.traverse(o=>{ if(!o.isMesh) return; o.castShadow=false; o.receiveShadow=false; const m=o.material;
     if(m.map){ m.alphaTest=0.45; m.transparent=false; m.side=THREE.DoubleSide; m.roughness=0.75; m.envMapIntensity=0.6; } else if(!o.geometry.attributes.color && m.color.r<0.5 && m.color.r>m.color.b){ m.color.set(0x3b2f25); m.roughness=0.95; } });
-  t.traverse(o=>{ if(!o.isMesh||!o.material.map) return;   // las mismas hojas, aclaradas, dan la sombra sobre la fachada
-    const src=o.geometry.index?o.geometry.toNonIndexed():o.geometry, pa=src.attributes.position, keep=[]; let seed=7; const rn=()=>(seed=(seed*16807)%2147483647)/2147483647;
-    for(let i=0;i+5<pa.count;i+=6) if(rn()>0.8) for(let j=0;j<6;j++) keep.push(i+j);
-    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(keep.flatMap(i=>[pa.getX(i),pa.getY(i),pa.getZ(i)]),3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(keep.flatMap(i=>[src.attributes.uv.getX(i),src.attributes.uv.getY(i)]),2)); g.center();
-    const dm=new THREE.MeshBasicMaterial({map:o.material.map,alphaTest:0.4,colorWrite:false,depthWrite:false,side:THREE.DoubleSide}), d=new THREE.Vector3(-3.2,5,-3).normalize();
-    [[3.0,2.55,.85],[-3.3,2.6,.95]].forEach(([x,y,z])=>{ const m=new THREE.Mesh(g,dm); m.position.set(x,y,-.12).addScaledVector(d,5.2); m.scale.setScalar(z); m.castShadow=true; m.name='rtOnly_gobo'; goboOut.add(m); }); });
   [[-2.5,0.2,1],[8.6,1.9,0.9]].forEach(([x,ry,sc],k)=>{ const c=k?t.clone():t; c.position.set(x,ROAD_Y+0.14,-8.2); c.rotation.y=ry; c.scale.setScalar(sc); scene.add(c);
     const pit=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.03,1.2),M.stone); pit.position.set(x,ROAD_Y+0.13,-8.2); scene.add(pit);
     const soil=new THREE.Mesh(new THREE.BoxGeometry(1.04,0.03,1.04),M.soil); soil.position.set(x,ROAD_Y+0.138,-8.2); scene.add(soil); });
@@ -2000,7 +1979,7 @@ new GLTFLoader().load(ASSET+'naranjo.glb',gl=>{
 photoSet('red_brick',1/1.1,[M.brickFac],{tint:0xe6dccf,hi:false});
 photoSet('plaster',1/2.2,[M.paintWhite],{tint:0xf4f1ea});
 photoSet('screed',2/3,[M.slab],{tint:0xeeebe6});
-photoSet('screed',1,[M.screed],{tint:0xfff0dc,boost:1.1});
+photoSet('screed',1,[M.screed],{tint:0xffffff});
 pending++;
 new RGBELoader().load(ASSET+'sky.hdr',t=>{
   t.mapping=THREE.EquirectangularReflectionMapping;
@@ -2012,7 +1991,7 @@ new RGBELoader().load(ASSET+'sky.hdr',t=>{
 
 /* ---------- oclusión ambiental en tiempo real (ordenador) ---------- */
 let composer=null; const post={dof:null};
-if(!SMALL&&Q.lv<2){
+if(!SMALL){
   Promise.all([
     import('three/addons/postprocessing/EffectComposer.js'),
     import('three/addons/postprocessing/RenderPass.js'),
@@ -2030,7 +2009,7 @@ if(!SMALL&&Q.lv<2){
     ao.blendIntensity=0.85;
     ao.updateGtaoMaterial({radius:0.3, distanceExponent:1.6, thickness:1, scale:1, samples:16});
     ao.updatePdMaterial({lumaPhi:10, depthPhi:2, normalPhi:3, radius:6, rings:2, samples:16});
-    c.addPass(ao); post.ao=ao; ao.enabled=Q.lv<1;
+    c.addPass(ao);
     // profundidad de campo solo en los primeros planos (cuñas, formón, nivel): el fondo se desenfoca como en una foto
     const dof=new BK.BokehPass(scene,camera,{focus:1,aperture:0.0022,maxblur:0.006}); dof.enabled=false; c.addPass(dof);
     // brillo suave solo en los reflejos más intensos (laca, inox, vidrio al sol)
@@ -2047,7 +2026,7 @@ if(!SMALL&&Q.lv<2){
       fragmentShader:'uniform sampler2D tDiffuse; uniform float amount; varying vec2 vUv; void main(){ vec4 c=texture2D(tDiffuse,vUv); vec2 d=vUv-0.5; float v=1.0-amount*smoothstep(0.25,0.75,dot(d,d)*2.0); gl_FragColor=vec4(c.rgb*v,c.a); }'});
     c.addPass(vig);
     c.addPass(new O.OutputPass());
-    if(Q.lv<2) composer=c; wake();
+    composer=c;
   }).catch(()=>{ composer=null; });
 }
 
@@ -2059,12 +2038,11 @@ function panes(){
   const x0=mobile?0:Math.min(W*0.36,450), w=W-x0, h=Math.floor(H/2);
   return [{x:x0,y:0,w,h,cam:camTop,tag:tagTop},{x:x0,y:h,w,h:H-h,cam:camBot,tag:tagBot}];
 }
-const fitFov=(f,need,have)=>need<=have?f:2*Math.atan(Math.tan(f*Math.PI/360)*have/need)*180/Math.PI;
 function resize(){
   mobile=innerWidth<=760;
   W=canvas.clientWidth||innerWidth; H=canvas.clientHeight||innerHeight;
   renderer.setSize(W,H,false);
-  camera.aspect=W/H; camera.fov=fitFov(mobile?48:38,(W+(mobile?0:2*Math.min(W*0.14,230)))/H,mobile?1.6:2.4);
+  camera.aspect=W/H; camera.fov=mobile?48:38;
   if(mobile) camera.clearViewOffset();
   else camera.setViewOffset(W,H,-Math.min(W*0.14,230),0,W,H);
   camera.updateProjectionMatrix();
@@ -2083,8 +2061,8 @@ function readScroll(){
   tTarget=TK[i]+(TK[i+1]-TK[i])*f; activeSec=f>0.5?i+1:i;
   if(mobile && picker.classList.contains('open')) togglePicker(false);
 }
-let lastScrollSec=-1, scrollAt=0;
-function onScroll(){ if(!stepper){ scrollAt=performance.now(); readScroll(); if(activeSec!==lastScrollSec){ lastScrollSec=activeSec; anim=null; viewBack(); } if(clip){ const x=tNow; stopClip(); tNow=x; readScroll(); } } }
+let lastScrollSec=-1;
+function onScroll(){ if(!stepper){ readScroll(); if(activeSec!==lastScrollSec){ lastScrollSec=activeSec; viewBack(); } } }
 const picker=document.getElementById('picker'), pickToggle=document.getElementById('pickToggle');
 function togglePicker(open){ picker.classList.toggle('open',open); pickToggle.setAttribute('aria-expanded',String(open)); }
 pickToggle.addEventListener('click',()=>togglePicker(!picker.classList.contains('open')));
@@ -2100,7 +2078,7 @@ function fillSheet(i){
   const card=sections[i].querySelector('.card').cloneNode(true);
   card.querySelectorAll('.hint').forEach(e=>e.remove());
   sheetBody.innerHTML=card.innerHTML;
-  if(i===0) sheetBody.insertAdjacentHTML('beforeend','<p class="note">Pulsa «Empezar» o desliza rápido la imagen para avanzar. Arrastra para girar la vista y pellizca para acercar. Con ▶ ves el movimiento de cada paso.</p>');
+  if(i===0) sheetBody.insertAdjacentHTML('beforeend','<p class="note">Pulsa «Empezar» o desliza rápido la imagen para avanzar. Arrastra para girar la vista y pellizca para acercar. Con ↻ repites la animación de cada paso.</p>');
   sheetBody.scrollTop=0;
   progBtns.forEach((b,k)=>{ b.classList.toggle('on',k===i); b.classList.toggle('done',k<i); if(k===i) b.setAttribute('aria-current','step'); else b.removeAttribute('aria-current'); });
   prevBtn.disabled=i===0;
@@ -2116,19 +2094,17 @@ const linStep=t=>t===32||(t>=24&&t<=29);
 function goTo(i,instant){
   i=Math.max(0,Math.min(LAST,i));
   const to=TK[i], from=anim?tNow:TK[cur], d=Math.abs(to-from);
-  if(instant||d<0.0005||photoMode()) animateTo(to,to,0);
+  if(instant||d<0.0005) animateTo(to,to,0);
   else if(i===cur+1 && to===TK[cur]+1) animateTo(TK[cur],to,STEP_DUR[to]||2600,linStep(to));
   else animateTo(from,to,Math.min(3000,900+350*d));
   if(i!==cur) viewBack();
-  const next=!instant&&i===cur+1&&to!==TK[cur];
-  cur=i; activeSec=i; fillSheet(i); if(next&&!reduced) startClip(to); else if(!instant) stopClip();
+  cur=i; activeSec=i; fillSheet(i);
   if(picker.classList.contains('open')) togglePicker(false);
   if(i>0) swipeHint.style.opacity='0';
 }
 prevBtn.addEventListener('click',()=>goTo(cur-1));
 nextBtn.addEventListener('click',()=>goTo(cur===LAST?0:cur+1));
-function playStep(){ const t=TK[activeSec]; if(t>0){ viewBack(); if(startClip(t,true)) return; if(photoMode()) return; animateTo(t-1,t,STEP_DUR[t]||2600,linStep(t)); } }
-replayBtn.addEventListener('click',playStep); document.getElementById('playBtn').addEventListener('click',playStep);
+replayBtn.addEventListener('click',()=>{ const t=TK[cur]; if(t>0) animateTo(t-1,t,STEP_DUR[t]||2600,linStep(t)); });
 addEventListener('keydown',e=>{
   if(!stepper) return;
   if(e.key==='ArrowRight') goTo(cur+1); else if(e.key==='ArrowLeft') goTo(cur-1);
@@ -2151,7 +2127,6 @@ const ptrs=new Map(); let pinch0=0, zoom0=1;
 canvas.addEventListener('pointerdown',e=>{ if(e.pointerType==='mouse'&&e.button!==0) return; ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY}); canvas.setPointerCapture(e.pointerId); canvas.classList.add('dragging');
   if(ptrs.size===2){ const [a,b]=[...ptrs.values()]; pinch0=Math.hypot(a.x-b.x,a.y-b.y); zoom0=view.zoom; } });
 canvas.addEventListener('pointermove',e=>{ const q=ptrs.get(e.pointerId); if(!q) return;
-  if(e.pointerType==='touch'&&ptrs.size===1&&performance.now()-tt0<280) { q.x=e.clientX; q.y=e.clientY; return; }   // puede ser un deslizamiento para cambiar de paso
   if(ptrs.size===1){ const dx=e.clientX-q.x, dy=e.clientY-q.y; if(Math.abs(dx)+Math.abs(dy)<1) return;
     view.yaw=clamp(view.yaw-dx*0.006,-1.1,1.1); view.pitch=clamp(view.pitch+dy*0.004,-0.55,0.55); viewMoved(); }
   q.x=e.clientX; q.y=e.clientY;
@@ -2187,7 +2162,7 @@ const mqMobile=matchMedia('(max-width:760px)');
 function applyMode(){
   const on=mqMobile.matches;
   if(on===stepper) return;
-  stepper=on; document.body.classList.toggle('stepper',on); setTimeout(syncPlay,0);
+  stepper=on; document.body.classList.toggle('stepper',on); document.documentElement.classList.toggle('snap',!on);
   if(on){ goTo(activeSec,true); syncSheetH(); }
   else { anim=null; readScroll(); }
   resize();
@@ -2333,16 +2308,11 @@ function update(t){
     } }
   if(mobile){ const d=camPos.distanceTo(camTgt); camPos.sub(camTgt).multiplyScalar(clamp(2.9/d,0.72,1.15)).add(camTgt); }
   // el sol entra rasante por la cara de la pared que estamos mirando (fuera o dentro)
-  { const k=THREE.MathUtils.smoothstep(camPos.z,-0.5,0.5); // por fuera, sol alto y rasante; por dentro, sol bajo que entra por un ventanal (misma luz que las fotos)
-    sun.position.set(THREE.MathUtils.lerp(-4.8,-7.9,k),THREE.MathUtils.lerp(7.5,4.18,k),THREE.MathUtils.lerp(-4.5,7.04,k));
-    sun.intensity=THREE.MathUtils.lerp(2.9,3.6,k); hemi.intensity=THREE.MathUtils.lerp(.62,1.35,k); goboIn.visible=k>0.5; goboOut.visible=k<=0.5;
-    mortarFills.forEach(m=>{ m.material=k>0.5?M.mortar:M.render; });   // por fuera, las garras ya están tapadas
-    bounce.position.z=THREE.MathUtils.lerp(-0.6,0.6,k); }
+  { const k=THREE.MathUtils.smoothstep(camPos.z,-0.5,0.5); sun.position.set(-3.2,5.0,THREE.MathUtils.lerp(-3.0,2.8,k)); sun.intensity=THREE.MathUtils.lerp(1.8,2.3,k); bounce.position.z=THREE.MathUtils.lerp(-0.6,0.6,k); }
   if(!S.split) applyView();
   camera.position.copy(camPos); camera.lookAt(camTgt);
   // pantalla partida mientras se inflan las bolsas
-  S.split = t>13.02 && t<16.02;
-  if(window.stillSplit) S.split=window.stillSplit(S.split);
+  S.split = t>13.5 && t<16.55;
   S.sp = sub(p[14],0,.3)*(1-sub(p[17],0,.3));
   camTop.position.set(0,1.98,mobile?-1.5:-1.25); camTop.lookAt(0,1.9,0);
   camBot.position.set(0,0.34,mobile?-1.5:-1.25); camBot.lookAt(0,0.24,0);
@@ -2498,25 +2468,23 @@ function update(t){
 
   const active=activeSec;
   if(active!==lastActive){
-    document.body.classList.toggle('first',active===0);
     railBtns.forEach((b,i)=>{ b.classList.toggle('on',i===active); b.classList.toggle('done',i<active); if(i===active) b.setAttribute('aria-current','step'); else b.removeAttribute('aria-current'); });
     lastActive=active;
   }
 }
 
 const clearCol=new THREE.Color();
-function renderFrame(off){
-  if(!off) renderer.shadowMap.needsUpdate=Q.lv<2||(++Q.k&1)===0;
+function renderFrame(){
   const rect=canvas.getBoundingClientRect();
   if(S.split){
-    if(!off){ clearCol.set(getComputedStyle(document.body).backgroundColor||'#e2e5e8');
+    clearCol.set(getComputedStyle(document.body).backgroundColor||'#e2e5e8');
     renderer.setScissorTest(true);
-    renderer.setViewport(0,0,W,H); renderer.setScissor(0,0,W,H); renderer.setClearColor(clearCol,1); renderer.clear(); }
+    renderer.setViewport(0,0,W,H); renderer.setScissor(0,0,W,H); renderer.setClearColor(clearCol,1); renderer.clear();
     for(const pn of panes()){
       const gy=H-pn.y-pn.h;
-      if(!off) renderer.setViewport(pn.x,gy,pn.w,pn.h); if(!off) renderer.setScissor(pn.x,gy,pn.w,pn.h);
-      pn.cam.aspect=pn.w/pn.h; pn.cam.fov=fitFov(mobile?42:34,pn.w/pn.h,mobile?2:1500/560); pn.cam.updateProjectionMatrix();
-      if(!off) renderer.render(scene,pn.cam);
+      renderer.setViewport(pn.x,gy,pn.w,pn.h); renderer.setScissor(pn.x,gy,pn.w,pn.h);
+      pn.cam.aspect=pn.w/pn.h; pn.cam.fov=mobile?42:34; pn.cam.updateProjectionMatrix();
+      renderer.render(scene,pn.cam);
       pn.tag.style.display='block'; pn.tag.style.left=(rect.left+pn.x+10)+'px'; pn.tag.style.top=(rect.top+pn.y+10)+'px';
     }
     renderer.setScissorTest(false); renderer.setViewport(0,0,W,H);
@@ -2528,120 +2496,45 @@ function renderFrame(off){
     document.body.classList.remove('splitting');
     if(post.dof){ const d=camera.position.distanceTo(camTgt), on=d<1.15; post.dof.enabled=on;
       if(on){ const u=post.dof.uniforms; u.focus.value=d; u.aperture.value=0.0016*(1.15-d)/0.6+0.0006; } }
-    if(off) return;
     if(composer) composer.render(); else renderer.render(scene,camera);
   }
 }
-/* solo se dibuja si algo cambia: parado no gasta nada */
-Q.k=0; let awake=0, sigOld='', lastF=0; function wake(ms=1200){ awake=Math.max(awake,performance.now()+ms); }
-['pointerdown','pointermove','click','keydown','resize'].forEach(e=>addEventListener(e,ev=>{ if(e!=='pointermove'||ptrs.size) wake(); },{passive:true,capture:true}));
-document.addEventListener('visibilitychange',()=>{ lastF=0; wake(); });
-THREE.DefaultLoadingManager.onProgress=()=>wake(2500); wake(6000);
-function lower(by=1){ if(Q.lv>=Q.max) return; Q.lv=Math.min(Q.max,Q.lv+by); try{ localStorage.setItem('nq',Q.lv); }catch(e){}
-  if(post.ao) post.ao.enabled=false; if(Q.lv>1&&composer){ composer.dispose(); composer=null; post.dof=null; }
-  const m=qShadow(); if(sun.shadow.mapSize.x!==m){ sun.shadow.mapSize.set(m,m); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; } }
-  renderer.setPixelRatio(qRatio()); if(composer) composer.setPixelRatio(qRatio()); resize(); wake(); }
 function loop(){
-  requestAnimationFrame(loop);
-  const now=performance.now(), dt=lastF?now-lastF:16; lastF=now;
-  if(clip){ if(clip.drive!==undefined) clipDrive(clip); if(clip) tNow=tTarget=clipT();
-  } else if(stepper||anim){
+  if(stepper){
     if(anim){
-      const k=clamp((now-anim.start)/anim.dur);
+      const k=clamp((performance.now()-anim.start)/anim.dur);
       tTarget=tNow=lerp(anim.from,anim.to,anim.linear?k:easeIO(k));
       if(k>=1) anim=null;
     }
   } else {
-    if(now-scrollAt>380) tTarget=TK[activeSec];   // parado: la animación acaba en el paso que se está leyendo
-    tNow = reduced ? tTarget : tNow+(tTarget-tNow)*(1-Math.exp(-Math.min(dt,120)*0.0063));   // por tiempo: igual de rápido en un equipo lento
+    tNow = reduced ? tTarget : tNow+(tTarget-tNow)*0.1;
     if(Math.abs(tTarget-tNow)<0.0005) tNow=tTarget;
   }
-  const off=stillCovers(), sig=[tNow,view.yaw,view.pitch,view.zoom,view.back,W,H,off,activeSec,curModel,curColor].join();
-  const moving=sig!==sigOld; if(moving){ sigOld=sig; wake(400); }
-  if(now<awake||(Q.lv<2&&(floorHL.visible||headHL.visible||botHL.visible||sagHL.visible))){
-    update(tNow);
-    renderFrame(off);   // con la foto delante no hace falta dibujar el 3D: menos batería
-    // si varias imágenes seguidas van lentas, baja un punto la calidad
-    if(moving&&!off&&hdrReady&&now>7000&&dt<3000){ Q.sum+=dt; Q.n++; if(Q.n>=14||(Q.n>=4&&Q.sum>900)){ const m=Q.sum/Q.n; if(m>36) lower(m>90?2:1); Q.sum=Q.n=0; } }
-  }
+  update(tNow);
+  renderFrame();
   stillUpdate();
+  requestAnimationFrame(loop);
 }
-/* ---------- fotos renderizadas en Blender (Cycles) ---------- */
-// Con la puerta de serie se va de foto a foto. El 3D solo aparece al girar o acercar la vista, al pulsar «ver movimiento»
-// y con los demás modelos y colores.
-const layers=[document.getElementById('still1'),document.getElementById('still2')], labelsEl=document.getElementById('labels');
-const STILL_V='6', stillSrc=(t,ab='')=>ASSET+'renders/'+(stepper?'m':'d')+'/s'+String(t).padStart(2,'0')+ab+'.webp?v='+STILL_V;
-const isSplitT=t=>t>=14&&t<=16;
-let stillKey='', stillTop=0, stillAt=0, stillOn=false;
-// en ordenador la línea y los rótulos de la vista partida van con la foto que se está viendo
-window.stillSplit=d=>!stepper&&!clip&&stillKey?isSplitT(parseInt(stillKey.slice(1))):d;
-const stillBad=new Set(), stillCache=new Map();
-// en ordenador manda la animación con el scroll: sin fotos hasta que estén todos sus vídeos ("desk" en clips.json)
-function photoMode(){ return (stepper||!!CLIPS.desk)&&curModel==='MH3'&&curColor==='9016'&&!stillBad.has(TK[activeSec]); }
-function stillLoad(t){   // descarga y decodifica antes de fundir: nunca se ve a medio cargar
-  const k=(stepper?'m':'d')+t; if(stillCache.has(k)) return stillCache.get(k);
-  const pr=Promise.all((isSplitT(t)?['a','b']:['']).map(ab=>{ const im=new Image(); im.src=stillSrc(t,ab); return im.decode().then(()=>im.src); }));
-  pr.catch(()=>stillCache.delete(k)); stillCache.set(k,pr); if(stillCache.size>8) stillCache.delete(stillCache.keys().next().value); return pr;
-}
-/* vídeos de cada paso, renderizados fotograma a fotograma en Blender con la misma cámara y luz que las fotos */
-let clip=null, CLIPS={}; const clipCache=new Map(), CLIP_FPS=12;
-fetch(ASSET+'clips/clips.json?v='+STILL_V).then(r=>r.ok?r.json():{}).then(j=>{ CLIPS=j; if(clipData(TK[activeSec+1])) clipVideo(TK[activeSec+1]); syncPlay(); }).catch(()=>{});
-const clipData=t=>(CLIPS[stepper?'m':'d']||{})[t];
-function syncPlay(){ const has=!photoMode()||!!clipData(TK[activeSec]); document.body.classList.toggle('noclip',!has); replayBtn.disabled=activeSec===0||!has; }
-function clipVideo(t){ const k=(stepper?'m':'d')+t; let v=clipCache.get(k); if(v){ clipCache.delete(k); clipCache.set(k,v); return v; }
-  v=document.createElement('video'); v.muted=true; v.playsInline=true; v.setAttribute('muted',''); v.setAttribute('playsinline',''); v.disablePictureInPicture=true; v.preload='auto'; v.src=ASSET+'clips/'+(stepper?'m':'d')+'/s'+String(t).padStart(2,'0')+'.mp4?v='+STILL_V; v.load();
-  clipCache.set(k,v); if(clipCache.size>6){ const o=clipCache.keys().next().value, ov=clipCache.get(o); if((!clip||clip.v!==ov)&&(!scrub||scrub.v!==ov)) clipCache.delete(o); } return v; }
-/* ordenador: el scroll mueve el vídeo fotograma a fotograma, adelante y atrás */
-let scrub=null;
-function seekTo(v,s){ s=clamp(s,0,Math.max(0,(v.duration||0)-.02)); if(!v.seeking&&Math.abs(v.currentTime-s)>.015) v.currentTime=s; }
-function scrubAt(){ const n=Math.max(0,Math.ceil(tNow-1e-3)); if(Math.abs(tNow-Math.round(tNow))<=1e-3) return {ti:Math.round(tNow),c:null};
-  const d=clipData(n), v=d&&clipVideo(n); if(v&&v.readyState>=2) v.ok=true;   // al buscar un fotograma baja un instante, pero el anterior sigue en pantalla
-  if(!v||!v.ok) return {ti:tNow-(n-1)<.5?n-1:n,c:null};   // sin vídeo (o aún bajando): de foto a foto
-  if(!scrub||scrub.v!==v) scrub={t:n,d,v}; const a=d.t; let i=0; while(i<a.length-2&&a[i+1]<=tNow) i++;
-  seekTo(v,(i+clamp((tNow-a[i])/Math.max(1e-6,a[i+1]-a[i]))+.05)/CLIP_FPS); return {ti:n,c:scrub}; }
-function clipDrive(c){ if(c.v.readyState<2) return; if(!c.ready){ c.ready=true; c.drive=performance.now(); } const s=(performance.now()-c.drive)/1000; if(s>=c.v.duration){ stopClip(); return; } seekTo(c.v,s); }   // móvil que no deja reproducir (ahorro de batería): se pasa a mano
-function startClip(t,ask){   // devuelve false si este paso no tiene vídeo
-  stopClip(); const d=clipData(t); if(!d||!photoMode()) return false;
-  const v=clipVideo(t), c=clip={t,d,v,ready:false}; const end=()=>{ if(clip===c) stopClip(); };
-  v.onended=end; v.onerror=end; try{ v.currentTime=0; }catch(e){}
-  setTimeout(()=>{ if(clip===c&&!c.ready) end(); },ask?8000:3000);   // red lenta: se queda la foto y no se espera más
-  const pr=v.play(); if(pr) pr.then(()=>{ if(clip===c) c.ready=true; }).catch(e=>{ if(clip===c&&e.name==='NotAllowedError') c.drive=0; else end(); });
-  setTimeout(end,(d.t.length/CLIP_FPS)*1000+(ask?11000:6000)); return true;   // si se corta a medias (red, cambio de app), vuelve a la foto
-}
-function stopClip(){ if(!clip) return; const c=clip; clip=null; c.v.onended=c.v.onerror=null; tNow=tTarget=TK[activeSec]; setTimeout(()=>{ if(!clip||clip.v!==c.v) c.v.pause(); },700); }
-function clipT(){ const a=clip.d.t, x=clamp(clip.v.currentTime*CLIP_FPS,0,a.length-1), i=Math.floor(x), t=a[i]+((a[i+1]??a[i])-a[i])*(x-i); return isSplitT(clip.t)?Math.max(t,13.03):t; }
-function stillCovers(){ return stillOn&&performance.now()-stillAt>900; }
-function stillHide(){ if(!stillKey) return; stillKey=''; stillOn=false; layers.forEach(l=>{ l.style.transition='opacity .2s'; l.classList.remove('on'); }); labelsEl.classList.remove('wait'); }
-function stillFill(l,ti,src,r){
-  const box=(x,y,w,h,u,ratio,shift)=>{ const d=document.createElement('div'), im=typeof u==='string'?new Image():u; d.className='pn'; Object.assign(d.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
-    const ih=Math.max(h,(w+2*shift)/ratio); if(typeof u==='string'){ im.alt=''; im.src=u; } Object.assign(im.style,{height:ih+'px',width:ih*ratio+'px',left:(w/2+shift)+'px',top:h/2+'px'}); d.appendChild(im); return d; };
-  Object.assign(l.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',background:getComputedStyle(document.body).background});
-  l.replaceChildren(...(isSplitT(ti)?panes().map((p,k)=>box(p.x,p.y,p.w,p.h,src[k],stepper?2:1500/560,0))
-    :[box(0,0,r.width,r.height,src[0],stepper?1.6:2.4,stepper?0:Math.min(r.width*0.14,230))]));
-}
-function clipSrc(c){ if(!isSplitT(c.t)) return [c.v];
-  c.cv=[0,1].map(()=>{ const k=document.createElement('canvas'); k.width=c.v.videoWidth; k.height=c.v.videoHeight/2; return k; }); clipDraw(c); return c.cv; }
-function clipDraw(c=clip){ c.cv.forEach((k,i)=>k.getContext('2d').drawImage(c.v,0,i*k.height,k.width,k.height,0,0,k.width,k.height)); }
+/* ---------- foto renderizada en Blender (Cycles) al terminar cada paso ---------- */
+// Misma cámara que la escena: al quedarse quieto en un paso, la animación se funde con su render fotorrealista
+const STILLS=new Set([0,1,2,3,4,5,6,7,10,11,12,13,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32]);
+const still=document.getElementById('still'); let stillT=-1, stillWant=-1, lastMoveAt=0, lastT=-1;
+still.addEventListener('load',()=>{ if(stillWant===stillT) still.classList.add('on'); });
+still.addEventListener('error',()=>{ stillT=-1; still.classList.remove('on'); });
 function stillUpdate(){
-  const desk=!stepper&&!clip&&photoMode(), at=desk?scrubAt():null, ti=desk?at.ti:TK[activeSec], moved=!isSplitT(ti)&&!!(view.yaw||view.pitch||view.zoom!==1);
-  if(!photoMode()||anim||ptrs.size>1||(moved&&!view.back)){ stopClip(); stillHide(); return; }
-  const c=desk?at.c:clip&&clip.ready?clip:null; if(c&&c.cv) clipDraw(c);
-  if(clip&&!clip.ready){ labelsEl.classList.add('wait'); if(stillKey) return; }
-  const r=canvas.getBoundingClientRect(), key=(c?'v':stepper?'m':'d')+ti+'|'+[r.left,r.top,r.width,r.height].map(Math.round).join();
-  labelsEl.classList.toggle('wait',moved||!stillOn||key!==stillKey);
-  if(key===stillKey) return;
-  const same=stillKey.split('|')[0]===key.split('|')[0]; stillKey=key; stillOn=false;
-  (c?Promise.resolve(clipSrc(c)):stillLoad(ti)).then(src=>{ if(stillKey!==key) return;
-    if(same){ stillFill(layers[stillTop],ti,src,r); layers[stillTop].classList.add('on'); }   // solo ha cambiado el tamaño
-    else { const old=layers[stillTop]; stillTop=1-stillTop; const l=layers[stillTop]; old.style.transition='none'; l.style.transition='none'; l.classList.remove('on'); stillFill(l,ti,src,r);
-      l.style.zIndex=1; old.style.zIndex=0; void l.offsetWidth; l.style.transition='opacity .55s ease'; l.classList.add('on');
-      const quit=()=>{ if(layers[stillTop]!==l||!stillOn) return; if(+getComputedStyle(l).opacity<.99){ setTimeout(quit,80); return; } old.style.transition='none'; old.classList.remove('on'); }; setTimeout(quit,650); }
-    stillOn=true; stillAt=performance.now();
-  }).catch(()=>{ if(stillKey===key){ stillBad.add(ti); stillHide(); } });
-  if(desk) [ti+2,ti,ti+1].forEach(n=>{ if(clipData(n)) clipVideo(n); });
-  else if(!c){ const n=TK[activeSec+1]; if(n!==undefined&&clipData(n)) clipVideo(n); }
-  if(!c) syncPlay();
-  [1,2,-1].forEach(d=>{ const n=TK[activeSec+d]; if(n!==undefined&&n!==ti) stillLoad(n).catch(()=>{}); });
+  const now=performance.now();
+  if(Math.abs(tNow-lastT)>0.0004||view.yaw||view.pitch||view.zoom!==1||ptrs.size){ lastMoveAt=now; lastT=tNow; }
+  const ti=Math.round(tNow), r=canvas.getBoundingClientRect();
+  const shift=stepper?0:Math.min(r.width*0.14,230), ratio=stepper?1.6:2.4;   // desplazamiento de la cámara en ordenador (setViewOffset)
+  const fits=r.height*ratio>=r.width+2*shift+2;
+  const ok=curModel==='MH3'&&curColor==='9016'&&!S.split&&STILLS.has(ti)&&Math.abs(tNow-ti)<0.02&&!anim&&now-lastMoveAt>300&&fits;
+  if(!ok){ if(still.classList.contains('on')) still.classList.remove('on'); stillWant=-1; return; }
+  if(stillWant===ti) return;
+  stillWant=ti; document.documentElement.style.setProperty('--stillShift',shift+'px');
+  const src=ASSET+'renders/'+(stepper?'m':'d')+'/s'+String(ti).padStart(2,'0')+'.webp';
+  if(stillT===ti && still.complete && still.naturalWidth){ still.classList.add('on'); }
+  else { stillT=ti; still.classList.remove('on'); still.src=src; }
+  if(STILLS.has(ti+1)) new Image().src=ASSET+'renders/'+(stepper?'m':'d')+'/s'+String(ti+1).padStart(2,'0')+'.webp';   // precarga el siguiente
 }
 loop();
 </script>
