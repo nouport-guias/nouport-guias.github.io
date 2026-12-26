@@ -2077,7 +2077,7 @@ function readScroll(){
   if(mobile && picker.classList.contains('open')) togglePicker(false);
 }
 let lastScrollSec=-1, scrollAt=0;
-function onScroll(){ if(!stepper){ scrollAt=performance.now(); readScroll(); if(activeSec!==lastScrollSec){ const fw=activeSec===lastScrollSec+1&&TK[activeSec]!==TK[lastScrollSec]; lastScrollSec=activeSec; anim=null; viewBack(); if(fw&&!reduced) startClip(TK[activeSec]); else stopClip(); } } }
+function onScroll(){ if(!stepper){ scrollAt=performance.now(); readScroll(); if(activeSec!==lastScrollSec){ lastScrollSec=activeSec; anim=null; viewBack(); } if(clip){ const x=tNow; stopClip(); tNow=x; readScroll(); } } }
 const picker=document.getElementById('picker'), pickToggle=document.getElementById('pickToggle');
 function togglePicker(open){ picker.classList.toggle('open',open); pickToggle.setAttribute('aria-expanded',String(open)); }
 pickToggle.addEventListener('click',()=>togglePicker(!picker.classList.contains('open')));
@@ -2524,14 +2524,13 @@ function renderFrame(off){
   }
 }
 function loop(){
-  if(clip){ tNow=tTarget=clipT();
+  if(clip){ if(clip.drive!==undefined) clipDrive(clip); if(clip) tNow=tTarget=clipT();
   } else if(stepper||anim){
     if(anim){
       const k=clamp((performance.now()-anim.start)/anim.dur);
       tTarget=tNow=lerp(anim.from,anim.to,anim.linear?k:easeIO(k));
       if(k>=1) anim=null;
     }
-  } else if(photoMode()){ tNow=tTarget=TK[activeSec];
   } else {
     if(performance.now()-scrollAt>380) tTarget=TK[activeSec];   // parado: la animación acaba en el paso que se está leyendo
     tNow = reduced ? tTarget : tNow+(tTarget-tNow)*0.1;
@@ -2562,15 +2561,24 @@ let clip=null, CLIPS={}; const clipCache=new Map(), CLIP_FPS=12;
 fetch(ASSET+'clips/clips.json?v='+STILL_V).then(r=>r.ok?r.json():{}).then(j=>{ CLIPS=j; if(clipData(TK[activeSec+1])) clipVideo(TK[activeSec+1]); syncPlay(); }).catch(()=>{});
 const clipData=t=>(CLIPS[stepper?'m':'d']||{})[t];
 function syncPlay(){ const has=!photoMode()||!!clipData(TK[activeSec]); document.body.classList.toggle('noclip',!has); replayBtn.disabled=activeSec===0||!has; }
-function clipVideo(t){ const k=(stepper?'m':'d')+t; let v=clipCache.get(k); if(v) return v;
+function clipVideo(t){ const k=(stepper?'m':'d')+t; let v=clipCache.get(k); if(v){ clipCache.delete(k); clipCache.set(k,v); return v; }
   v=document.createElement('video'); v.muted=true; v.playsInline=true; v.setAttribute('muted',''); v.setAttribute('playsinline',''); v.disablePictureInPicture=true; v.preload='auto'; v.src=ASSET+'clips/'+(stepper?'m':'d')+'/s'+String(t).padStart(2,'0')+'.mp4?v='+STILL_V; v.load();
-  clipCache.set(k,v); if(clipCache.size>4){ const o=clipCache.keys().next().value; if(!clip||clip.v!==clipCache.get(o)) clipCache.delete(o); } return v; }
+  clipCache.set(k,v); if(clipCache.size>6){ const o=clipCache.keys().next().value, ov=clipCache.get(o); if((!clip||clip.v!==ov)&&(!scrub||scrub.v!==ov)) clipCache.delete(o); } return v; }
+/* ordenador: el scroll mueve el vídeo fotograma a fotograma, adelante y atrás */
+let scrub=null;
+function seekTo(v,s){ s=clamp(s,0,Math.max(0,(v.duration||0)-.02)); if(!v.seeking&&Math.abs(v.currentTime-s)>.015) v.currentTime=s; }
+function scrubAt(){ const n=Math.max(0,Math.ceil(tNow-1e-3)); if(Math.abs(tNow-Math.round(tNow))<=1e-3) return {ti:Math.round(tNow),c:null};
+  const d=clipData(n), v=d&&clipVideo(n); if(v&&v.readyState>=2) v.ok=true;   // al buscar un fotograma baja un instante, pero el anterior sigue en pantalla
+  if(!v||!v.ok) return {ti:tNow-(n-1)<.5?n-1:n,c:null};   // sin vídeo (o aún bajando): de foto a foto
+  if(!scrub||scrub.v!==v) scrub={t:n,d,v}; const a=d.t; let i=0; while(i<a.length-2&&a[i+1]<=tNow) i++;
+  seekTo(v,(i+clamp((tNow-a[i])/Math.max(1e-6,a[i+1]-a[i]))+.05)/CLIP_FPS); return {ti:n,c:scrub}; }
+function clipDrive(c){ if(c.v.readyState<2) return; if(!c.ready){ c.ready=true; c.drive=performance.now(); } const s=(performance.now()-c.drive)/1000; if(s>=c.v.duration){ stopClip(); return; } seekTo(c.v,s); }   // móvil que no deja reproducir (ahorro de batería): se pasa a mano
 function startClip(t,ask){   // devuelve false si este paso no tiene vídeo
   stopClip(); const d=clipData(t); if(!d||!photoMode()) return false;
   const v=clipVideo(t), c=clip={t,d,v,ready:false}; const end=()=>{ if(clip===c) stopClip(); };
   v.onended=end; v.onerror=end; try{ v.currentTime=0; }catch(e){}
   setTimeout(()=>{ if(clip===c&&!c.ready) end(); },ask?8000:3000);   // red lenta: se queda la foto y no se espera más
-  const pr=v.play(); if(pr) pr.then(()=>{ if(clip===c) c.ready=true; }).catch(end);
+  const pr=v.play(); if(pr) pr.then(()=>{ if(clip===c) c.ready=true; }).catch(e=>{ if(clip===c&&e.name==='NotAllowedError') c.drive=0; else end(); });
   setTimeout(end,(d.t.length/CLIP_FPS)*1000+(ask?11000:6000)); return true;   // si se corta a medias (red, cambio de app), vuelve a la foto
 }
 function stopClip(){ if(!clip) return; const c=clip; clip=null; c.v.onended=c.v.onerror=null; tNow=tTarget=TK[activeSec]; setTimeout(()=>{ if(!clip||clip.v!==c.v) c.v.pause(); },700); }
@@ -2588,15 +2596,14 @@ function clipSrc(c){ if(!isSplitT(c.t)) return [c.v];
   c.cv=[0,1].map(()=>{ const k=document.createElement('canvas'); k.width=c.v.videoWidth; k.height=c.v.videoHeight/2; return k; }); clipDraw(c); return c.cv; }
 function clipDraw(c=clip){ c.cv.forEach((k,i)=>k.getContext('2d').drawImage(c.v,0,i*k.height,k.width,k.height,0,0,k.width,k.height)); }
 function stillUpdate(){
-  const ti=TK[activeSec], moved=!isSplitT(ti)&&!!(view.yaw||view.pitch||view.zoom!==1);
+  const desk=!stepper&&!clip&&photoMode(), at=desk?scrubAt():null, ti=desk?at.ti:TK[activeSec], moved=!isSplitT(ti)&&!!(view.yaw||view.pitch||view.zoom!==1);
   if(!photoMode()||anim||ptrs.size>1||(moved&&!view.back)){ stopClip(); stillHide(); return; }
-  if(clip&&clip.cv) clipDraw();
+  const c=desk?at.c:clip&&clip.ready?clip:null; if(c&&c.cv) clipDraw(c);
   if(clip&&!clip.ready){ labelsEl.classList.add('wait'); if(stillKey) return; }
-  const r=canvas.getBoundingClientRect(), key=(clip&&clip.ready?'v':stepper?'m':'d')+ti+'|'+[r.left,r.top,r.width,r.height].map(Math.round).join();
+  const r=canvas.getBoundingClientRect(), key=(c?'v':stepper?'m':'d')+ti+'|'+[r.left,r.top,r.width,r.height].map(Math.round).join();
   labelsEl.classList.toggle('wait',moved||!stillOn||key!==stillKey);
   if(key===stillKey) return;
   const same=stillKey.split('|')[0]===key.split('|')[0]; stillKey=key; stillOn=false;
-  const c=clip&&clip.ready?clip:null;
   (c?Promise.resolve(clipSrc(c)):stillLoad(ti)).then(src=>{ if(stillKey!==key) return;
     if(same){ stillFill(layers[stillTop],ti,src,r); layers[stillTop].classList.add('on'); }   // solo ha cambiado el tamaño
     else { const old=layers[stillTop]; stillTop=1-stillTop; const l=layers[stillTop]; old.style.transition='none'; l.style.transition='none'; l.classList.remove('on'); stillFill(l,ti,src,r);
@@ -2604,7 +2611,9 @@ function stillUpdate(){
       const quit=()=>{ if(layers[stillTop]!==l||!stillOn) return; if(+getComputedStyle(l).opacity<.99){ setTimeout(quit,80); return; } old.style.transition='none'; old.classList.remove('on'); }; setTimeout(quit,650); }
     stillOn=true; stillAt=performance.now();
   }).catch(()=>{ if(stillKey===key){ stillBad.add(ti); stillHide(); } });
-  if(!c){ const n=TK[activeSec+1]; if(n!==undefined&&clipData(n)) clipVideo(n); syncPlay(); }
+  if(desk) [ti+2,ti,ti+1].forEach(n=>{ if(clipData(n)) clipVideo(n); });
+  else if(!c){ const n=TK[activeSec+1]; if(n!==undefined&&clipData(n)) clipVideo(n); }
+  if(!c) syncPlay();
   [1,2,-1].forEach(d=>{ const n=TK[activeSec+d]; if(n!==undefined&&n!==ti) stillLoad(n).catch(()=>{}); });
 }
 loop();
