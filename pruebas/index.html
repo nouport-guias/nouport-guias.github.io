@@ -994,6 +994,7 @@ const floor=new THREE.Mesh(floorGeo,M.asphalt); floor.position.y=ROAD_Y; floor.r
 const wallMats=[M.render,M.render,M.render,M.render,M.render,M.render];
 // garras del premarco: 4 por lateral y 2 en el cabecero; la pared lleva un cajeado para cada una
 const GARRA_Y=[0.3,0.85,1.4,1.95], GARRA_X=[-0.3,0.3];
+const mortarFills=[];
 const PD=0.095, NW=0.1, NH=0.09;                 // fondo, entrada y alto de cada cajeado
 function wallSolid(x0,x1,y0,y1,z0,z1){
   const g=new THREE.BoxGeometry(x1-x0,y1-y0,z1-z0); g.translate((x0+x1)/2,(y0+y1)/2,(z0+z1)/2); worldUV(g,0.96);
@@ -1301,7 +1302,7 @@ function pocket(cx,cy,sx,sy){           // centro del cajeado y tamaño en x/y
   for(let i=0;i<fv.count;i++) if(fv.getZ(i)>PD){ const u=fv.getX(i)/(sx*0.53), v=fv.getY(i)/(sy*0.53), e=Math.max(0,1-Math.max(u*u,v*v));
     fv.setZ(i,PD+0.0003+0.0026*Math.sqrt(e)+0.0012*Math.random()*e); }   // máx. 4 mm: queda detrás del pladur (7,8 mm)
   fg.computeVertexNormals(); worldUV(fg,0.35);
-  const fill=new THREE.Mesh(fg,M.mortar); fill.position.set(cx,cy,T/2-PD); fill.castShadow=true; fill.receiveShadow=true;
+  const fill=new THREE.Mesh(fg,M.mortar); mortarFills.push(fill); fill.position.set(cx,cy,T/2-PD); fill.castShadow=true; fill.receiveShadow=true;
   [liner,cover,fill].forEach(m=>scene.add(m));
   pockets.push({liner,cover,fill,cx,cy});
 }
@@ -1898,7 +1899,7 @@ label('Marco a ras de suelo','hot',()=>[-0.25,-0.035,FZ],()=>S.p[10]*(1-S.p[11])
 label('empuja →','hot',()=>[Wi/2-0.1,BAG_TOP_Y,BAG_Z-0.09],()=>S.pushTop);
 label('← empuja','hot',()=>[-Wi/2+0.1,BAG_BOT_Y,BAG_Z-0.09],()=>S.pushBot);
 label('Aprieta la pera','quiet',()=>[-Wi/2-0.22,0.11,BAG_Z-0.33],()=>sub(S.p[14],.05,.2)*(1-sub(S.p[14],.8,1)));
-label('↑ la hoja sube','hot',()=>{ const v=new THREE.Vector3(XI-0.36,Hf-B-0.2,DF/2+0.012); frameG.localToWorld(v); return [v.x,v.y,v.z]; },()=>S.up);
+label('↑ la hoja sube','hot',()=>{ const v=new THREE.Vector3(XI-0.36,Hf-B-(stepper?0.42:0.2),DF/2+0.012); frameG.localToWorld(v); return [v.x,v.y,v.z]; },()=>S.up);
 
 const gapPos=(x)=>()=>{ const v=new THREE.Vector3(x,Hf-B-0.1,DF/2+0.012); frameG.localToWorld(v); return [v.x,v.y,v.z]; };
 const gapOp=()=>sub(S.p[9],.6,1)*(1-sub(S.p[19],0,.3));
@@ -2323,7 +2324,9 @@ function update(t){
   // el sol entra rasante por la cara de la pared que estamos mirando (fuera o dentro)
   { const k=THREE.MathUtils.smoothstep(camPos.z,-0.5,0.5); // por fuera, sol alto y rasante; por dentro, sol bajo que entra por un ventanal (misma luz que las fotos)
     sun.position.set(THREE.MathUtils.lerp(-4.8,-7.9,k),THREE.MathUtils.lerp(7.5,4.18,k),THREE.MathUtils.lerp(-4.5,7.04,k));
-    sun.intensity=THREE.MathUtils.lerp(2.9,3.6,k); hemi.intensity=THREE.MathUtils.lerp(.62,1.35,k); goboIn.visible=k>0.5; goboOut.visible=k<=0.5; bounce.position.z=THREE.MathUtils.lerp(-0.6,0.6,k); }
+    sun.intensity=THREE.MathUtils.lerp(2.9,3.6,k); hemi.intensity=THREE.MathUtils.lerp(.62,1.35,k); goboIn.visible=k>0.5; goboOut.visible=k<=0.5;
+    mortarFills.forEach(m=>{ m.material=k>0.5?M.mortar:M.render; });   // por fuera, las garras ya están tapadas
+    bounce.position.z=THREE.MathUtils.lerp(-0.6,0.6,k); }
   if(!S.split) applyView();
   camera.position.copy(camPos); camera.lookAt(camTgt);
   // pantalla partida mientras se inflan las bolsas
@@ -2535,7 +2538,7 @@ function loop(){
 // Misma cámara que la escena: al quedarse quieto en un paso, la animación se funde con su foto. En los pasos de
 // pantalla partida hay dos fotos, una por panel.
 const still=document.getElementById('still'), stillAB=[document.getElementById('stillA'),document.getElementById('stillB')];
-const STILL_V='3', stillSrc=(t,ab='')=>ASSET+'renders/'+(stepper?'m':'d')+'/s'+String(t).padStart(2,'0')+ab+'.webp?v='+STILL_V;
+const STILL_V='4', stillSrc=(t,ab='')=>ASSET+'renders/'+(stepper?'m':'d')+'/s'+String(t).padStart(2,'0')+ab+'.webp?v='+STILL_V;
 const isSplitT=t=>t>=14&&t<=16;
 let stillKey='', stillOn=false, lastMoveAt=0, lastT=-1;
 const stillCache=new Map();
