@@ -48,11 +48,11 @@ body{
   overflow-x:hidden;
 }
 #scene{position:fixed; inset:0; width:100%; height:100%; display:block; z-index:0}
-#still{position:fixed; top:0; left:50%; height:100%; width:auto; max-width:none; z-index:0; pointer-events:none; opacity:0; transform:translateX(calc(-50% + var(--stillShift,0px))); transition:opacity .15s}
-#still.on{opacity:1; transition:opacity .7s ease}
-.still-pane{position:fixed; z-index:0; overflow:hidden; pointer-events:none; opacity:0; transition:opacity .15s}
-.still-pane.on{opacity:1; transition:opacity .7s ease}
-.still-pane img{position:absolute; top:0; left:50%; height:100%; width:auto; min-width:100%; max-width:none; object-fit:cover; transform:translateX(-50%)}
+.still-layer{position:fixed; z-index:0; overflow:hidden; pointer-events:none; opacity:0}
+.still-layer.on{opacity:1}
+.still-layer .pn{position:absolute; overflow:hidden}
+.still-layer img{position:absolute; max-width:none; transform:translate(-50%,-50%)}
+#labels.wait{opacity:0} #labels{transition:opacity .25s}
 #vig{position:fixed; inset:0; z-index:1; pointer-events:none; background:radial-gradient(ellipse 75% 70% at 55% 50%, transparent 55%, rgba(12,14,16,.22) 100%)}
 #labels{position:fixed; inset:0; pointer-events:none; z-index:1; overflow:hidden}
 .lbl{
@@ -218,7 +218,6 @@ body.stepper .d-only{display:none} body.stepper .m-only{display:inline}
 .sheet{display:none}
 body.stepper{overflow:hidden; height:100dvh; overscroll-behavior:none}
 body.stepper main{display:none}
-body.stepper #still{top:var(--top); height:calc(100dvh - var(--top) - var(--sheetH,320px) + 14px)}
 body.stepper #scene, body.stepper #labels, body.stepper #vig{top:var(--top); left:0; right:0; bottom:auto; height:calc(100dvh - var(--top) - var(--sheetH,320px) + 14px)}
 body.stepper #scene{touch-action:none}
 #scene{cursor:grab} #scene.dragging{cursor:grabbing}
@@ -226,10 +225,12 @@ body.stepper #scene{touch-action:none}
 .viewctl button{all:unset; cursor:pointer; width:40px; height:40px; border-radius:12px; display:grid; place-items:center; background:var(--surface); color:var(--ink); border:1px solid var(--line); box-shadow:var(--shadow); font:700 20px/1 var(--font-display,system-ui)}
 .viewctl button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 .viewctl #viewReset{width:auto; padding:0 12px; font-size:13px; letter-spacing:.04em; opacity:0; pointer-events:none; transition:opacity .25s}
+.viewctl #playBtn{width:auto; padding:0 14px; font-size:13px; letter-spacing:.02em}
+body.stepper .viewctl #playBtn,body.first .viewctl #playBtn{display:none}
 .viewctl.moved #viewReset{opacity:1; pointer-events:auto}
 body.stepper .viewctl{right:10px; bottom:calc(var(--sheetH,320px) + 2px)}
 body.stepper .viewctl button{width:36px; height:36px; font-size:18px}
-.splitting .viewctl{opacity:0; pointer-events:none}
+.splitting .viewctl button:not(#playBtn){display:none}
 body.stepper .sheet{
   display:flex; flex-direction:column; gap:10px; position:fixed; z-index:5; left:0; right:0; bottom:0; max-height:52dvh;
   background:var(--surface); border-top:1px solid var(--line); border-radius:16px 16px 0 0; box-shadow:0 -10px 30px rgba(20,25,30,.12);
@@ -372,8 +373,7 @@ body.stepper .sheet{border-radius:22px 22px 0 0; border-top:0; box-shadow:0 -1px
 
 <div style="position:fixed;z-index:50;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 6px);background:#d23b2f;color:#fff;font:600 11px/1 system-ui,sans-serif;letter-spacing:.12em;padding:5px 10px;border-radius:999px;pointer-events:none">VERSIÓN DE PRUEBAS</div>
 <canvas id="scene" aria-label="Escena 3D del montaje de la puerta"></canvas>
-<img id="still" alt="" aria-hidden="true">
-<div class="still-pane" id="stillA" aria-hidden="true"><img alt=""></div><div class="still-pane" id="stillB" aria-hidden="true"><img alt=""></div>
+<div class="still-layer" id="still1" aria-hidden="true"></div><div class="still-layer" id="still2" aria-hidden="true"></div>
 <div id="vig" aria-hidden="true"></div>
 <div id="labels" aria-hidden="true"></div>
 <div class="brand" role="img" aria-label="Nouport singular doors"><span class="logo">NOUP<i></i>RT</span><span class="tag">singular doors</span></div>
@@ -662,13 +662,13 @@ body.stepper .sheet{border-radius:22px 22px 0 0; border-top:0; box-shadow:0 -1px
     <ul class="intro-tips">
       <li><span class="ic">✥</span><span><b>Arrastra</b> la imagen para mirar desde otro ángulo y <span class="m-only"><b>pellizca</b></span><span class="d-only">usa <b>+ / −</b></span> para acercar. Al cambiar de paso vuelve sola a su sitio.</span></li>
       <li><span class="ic">←</span><span><span class="m-only">Pulsa <b>Siguiente</b> o desliza rápido la imagen para avanzar.</span><span class="d-only"><b>Baja con la rueda</b> del ratón o toca la barra de la derecha para avanzar.</span></span></li>
-      <li><span class="ic">↻</span><span><span class="m-only">Pulsa <b>↻</b> para ver otra vez la animación de un paso.</span><span class="d-only">Cada paso se monta delante de ti; sube y baja para repetirlo.</span></span></li>
+      <li><span class="ic">▶</span><span><span class="m-only">Pulsa <b>▶</b></span><span class="d-only">Pulsa <b>Ver movimiento</b></span> para ver cómo se hace ese paso.</span></li>
       <li><span class="ic">▾</span><span>Elige tu <b>modelo y acabado</b> Nouport en el selector.</span></li>
     </ul>
     <button type="button" class="btn primary" id="introGo">Empezar</button>
   </div>
 </div>
-<div class="viewctl" id="viewCtl" role="group" aria-label="Vista"><button type="button" id="viewReset" aria-label="Volver a la vista del paso">⟲ Vista del paso</button><button type="button" id="zoomOut" aria-label="Alejar">−</button><button type="button" id="zoomIn" aria-label="Acercar">+</button></div>
+<div class="viewctl" id="viewCtl" role="group" aria-label="Vista"><button type="button" id="playBtn">▶ Ver movimiento</button><button type="button" id="viewReset" aria-label="Volver a la vista del paso">⟲ Vista del paso</button><button type="button" id="zoomOut" aria-label="Alejar">−</button><button type="button" id="zoomIn" aria-label="Acercar">+</button></div>
 <div class="load-pill" id="loadPill" role="status">Cargando texturas reales…</div>
 <div class="swipe-hint" id="swipeHint">← Desliza la imagen para cambiar de paso →</div>
 <section class="sheet" id="sheet" aria-label="Instrucciones">
@@ -677,7 +677,7 @@ body.stepper .sheet{border-radius:22px 22px 0 0; border-top:0; box-shadow:0 -1px
   <div class="sheet-body" id="sheetBody" aria-live="polite"></div>
   <div class="sheet-nav">
     <button type="button" class="btn ghost" id="prevBtn">‹ Atrás</button>
-    <button type="button" class="btn icon" id="replayBtn" aria-label="Repetir la animación del paso" title="Repetir">↻</button>
+    <button type="button" class="btn icon" id="replayBtn" aria-label="Ver el movimiento del paso" title="Ver movimiento">▶</button>
     <button type="button" class="btn primary" id="nextBtn">Siguiente ›</button>
   </div>
 </section>
@@ -2052,11 +2052,12 @@ function panes(){
   const x0=mobile?0:Math.min(W*0.36,450), w=W-x0, h=Math.floor(H/2);
   return [{x:x0,y:0,w,h,cam:camTop,tag:tagTop},{x:x0,y:h,w,h:H-h,cam:camBot,tag:tagBot}];
 }
+const fitFov=(f,need,have)=>need<=have?f:2*Math.atan(Math.tan(f*Math.PI/360)*have/need)*180/Math.PI;
 function resize(){
   mobile=innerWidth<=760;
   W=canvas.clientWidth||innerWidth; H=canvas.clientHeight||innerHeight;
   renderer.setSize(W,H,false);
-  camera.aspect=W/H; camera.fov=mobile?48:38;
+  camera.aspect=W/H; camera.fov=fitFov(mobile?48:38,(W+(mobile?0:2*Math.min(W*0.14,230)))/H,mobile?1.6:2.4);
   if(mobile) camera.clearViewOffset();
   else camera.setViewOffset(W,H,-Math.min(W*0.14,230),0,W,H);
   camera.updateProjectionMatrix();
@@ -2076,7 +2077,7 @@ function readScroll(){
   if(mobile && picker.classList.contains('open')) togglePicker(false);
 }
 let lastScrollSec=-1, scrollAt=0;
-function onScroll(){ if(!stepper){ scrollAt=performance.now(); readScroll(); if(activeSec!==lastScrollSec){ lastScrollSec=activeSec; viewBack(); } } }
+function onScroll(){ if(!stepper){ scrollAt=performance.now(); readScroll(); if(activeSec!==lastScrollSec){ lastScrollSec=activeSec; anim=null; viewBack(); } } }
 const picker=document.getElementById('picker'), pickToggle=document.getElementById('pickToggle');
 function togglePicker(open){ picker.classList.toggle('open',open); pickToggle.setAttribute('aria-expanded',String(open)); }
 pickToggle.addEventListener('click',()=>togglePicker(!picker.classList.contains('open')));
@@ -2092,7 +2093,7 @@ function fillSheet(i){
   const card=sections[i].querySelector('.card').cloneNode(true);
   card.querySelectorAll('.hint').forEach(e=>e.remove());
   sheetBody.innerHTML=card.innerHTML;
-  if(i===0) sheetBody.insertAdjacentHTML('beforeend','<p class="note">Pulsa «Empezar» o desliza rápido la imagen para avanzar. Arrastra para girar la vista y pellizca para acercar. Con ↻ repites la animación de cada paso.</p>');
+  if(i===0) sheetBody.insertAdjacentHTML('beforeend','<p class="note">Pulsa «Empezar» o desliza rápido la imagen para avanzar. Arrastra para girar la vista y pellizca para acercar. Con ▶ ves el movimiento de cada paso.</p>');
   sheetBody.scrollTop=0;
   progBtns.forEach((b,k)=>{ b.classList.toggle('on',k===i); b.classList.toggle('done',k<i); if(k===i) b.setAttribute('aria-current','step'); else b.removeAttribute('aria-current'); });
   prevBtn.disabled=i===0;
@@ -2108,7 +2109,7 @@ const linStep=t=>t===32||(t>=24&&t<=29);
 function goTo(i,instant){
   i=Math.max(0,Math.min(LAST,i));
   const to=TK[i], from=anim?tNow:TK[cur], d=Math.abs(to-from);
-  if(instant||d<0.0005) animateTo(to,to,0);
+  if(instant||d<0.0005||photoMode()) animateTo(to,to,0);
   else if(i===cur+1 && to===TK[cur]+1) animateTo(TK[cur],to,STEP_DUR[to]||2600,linStep(to));
   else animateTo(from,to,Math.min(3000,900+350*d));
   if(i!==cur) viewBack();
@@ -2118,7 +2119,8 @@ function goTo(i,instant){
 }
 prevBtn.addEventListener('click',()=>goTo(cur-1));
 nextBtn.addEventListener('click',()=>goTo(cur===LAST?0:cur+1));
-replayBtn.addEventListener('click',()=>{ const t=TK[cur]; if(t>0) animateTo(t-1,t,STEP_DUR[t]||2600,linStep(t)); });
+function playStep(){ const t=TK[activeSec]; if(t>0){ viewBack(); animateTo(t-1,t,STEP_DUR[t]||2600,linStep(t)); } }
+replayBtn.addEventListener('click',playStep); document.getElementById('playBtn').addEventListener('click',playStep);
 addEventListener('keydown',e=>{
   if(!stepper) return;
   if(e.key==='ArrowRight') goTo(cur+1); else if(e.key==='ArrowLeft') goTo(cur-1);
@@ -2141,6 +2143,7 @@ const ptrs=new Map(); let pinch0=0, zoom0=1;
 canvas.addEventListener('pointerdown',e=>{ if(e.pointerType==='mouse'&&e.button!==0) return; ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY}); canvas.setPointerCapture(e.pointerId); canvas.classList.add('dragging');
   if(ptrs.size===2){ const [a,b]=[...ptrs.values()]; pinch0=Math.hypot(a.x-b.x,a.y-b.y); zoom0=view.zoom; } });
 canvas.addEventListener('pointermove',e=>{ const q=ptrs.get(e.pointerId); if(!q) return;
+  if(e.pointerType==='touch'&&ptrs.size===1&&performance.now()-tt0<280) { q.x=e.clientX; q.y=e.clientY; return; }   // puede ser un deslizamiento para cambiar de paso
   if(ptrs.size===1){ const dx=e.clientX-q.x, dy=e.clientY-q.y; if(Math.abs(dx)+Math.abs(dy)<1) return;
     view.yaw=clamp(view.yaw-dx*0.006,-1.1,1.1); view.pitch=clamp(view.pitch+dy*0.004,-0.55,0.55); viewMoved(); }
   q.x=e.clientX; q.y=e.clientY;
@@ -2486,6 +2489,7 @@ function update(t){
 
   const active=activeSec;
   if(active!==lastActive){
+    document.body.classList.toggle('first',active===0);
     railBtns.forEach((b,i)=>{ b.classList.toggle('on',i===active); b.classList.toggle('done',i<active); if(i===active) b.setAttribute('aria-current','step'); else b.removeAttribute('aria-current'); });
     lastActive=active;
   }
@@ -2501,7 +2505,7 @@ function renderFrame(){
     for(const pn of panes()){
       const gy=H-pn.y-pn.h;
       renderer.setViewport(pn.x,gy,pn.w,pn.h); renderer.setScissor(pn.x,gy,pn.w,pn.h);
-      pn.cam.aspect=pn.w/pn.h; pn.cam.fov=mobile?42:34; pn.cam.updateProjectionMatrix();
+      pn.cam.aspect=pn.w/pn.h; pn.cam.fov=fitFov(mobile?42:34,pn.w/pn.h,mobile?2:1500/560); pn.cam.updateProjectionMatrix();
       renderer.render(scene,pn.cam);
       pn.tag.style.display='block'; pn.tag.style.left=(rect.left+pn.x+10)+'px'; pn.tag.style.top=(rect.top+pn.y+10)+'px';
     }
@@ -2518,50 +2522,61 @@ function renderFrame(){
   }
 }
 function loop(){
-  if(stepper){
+  if(stepper||anim){
     if(anim){
       const k=clamp((performance.now()-anim.start)/anim.dur);
       tTarget=tNow=lerp(anim.from,anim.to,anim.linear?k:easeIO(k));
       if(k>=1) anim=null;
     }
+  } else if(photoMode()){ tNow=tTarget=TK[activeSec];
   } else {
     if(performance.now()-scrollAt>380) tTarget=TK[activeSec];   // parado: la animación acaba en el paso que se está leyendo
     tNow = reduced ? tTarget : tNow+(tTarget-tNow)*0.1;
     if(Math.abs(tTarget-tNow)<0.0005) tNow=tTarget;
   }
   update(tNow);
-  renderFrame();
+  if(!stillCovers()) renderFrame();   // con la foto delante no hace falta dibujar el 3D: menos batería
   stillUpdate();
   requestAnimationFrame(loop);
 }
-/* ---------- foto renderizada en Blender (Cycles) al terminar cada paso ---------- */
-// Misma cámara que la escena: al quedarse quieto en un paso, la animación se funde con su foto. En los pasos de
-// pantalla partida hay dos fotos, una por panel.
-const still=document.getElementById('still'), stillAB=[document.getElementById('stillA'),document.getElementById('stillB')];
+/* ---------- fotos renderizadas en Blender (Cycles) ---------- */
+// Con la puerta de serie se va de foto a foto. El 3D solo aparece al girar o acercar la vista, al pulsar «ver movimiento»
+// y con los demás modelos y colores.
+const layers=[document.getElementById('still1'),document.getElementById('still2')], labelsEl=document.getElementById('labels');
 const STILL_V='4', stillSrc=(t,ab='')=>ASSET+'renders/'+(stepper?'m':'d')+'/s'+String(t).padStart(2,'0')+ab+'.webp?v='+STILL_V;
 const isSplitT=t=>t>=14&&t<=16;
-let stillKey='', stillOn=false, lastMoveAt=0, lastT=-1;
-const stillCache=new Map();
-function stillLoad(t){   // precarga y decodifica antes de fundir: nunca se ve a medio cargar
-  if(t<0||t>32) return Promise.reject();
+let stillKey='', stillTop=0, stillAt=0, stillOn=false;
+const stillBad=new Set(), stillCache=new Map();
+function photoMode(){ return curModel==='MH3'&&curColor==='9016'&&!stillBad.has(TK[activeSec]); }
+function stillLoad(t){   // descarga y decodifica antes de fundir: nunca se ve a medio cargar
   const k=(stepper?'m':'d')+t; if(stillCache.has(k)) return stillCache.get(k);
   const pr=Promise.all((isSplitT(t)?['a','b']:['']).map(ab=>{ const im=new Image(); im.src=stillSrc(t,ab); return im.decode().then(()=>im.src); }));
-  pr.catch(()=>{}); stillCache.set(k,pr); if(stillCache.size>8) stillCache.delete(stillCache.keys().next().value); return pr;
+  pr.catch(()=>stillCache.delete(k)); stillCache.set(k,pr); if(stillCache.size>8) stillCache.delete(stillCache.keys().next().value); return pr;
 }
-function stillHide(){ if(!stillOn&&!stillKey) return; stillOn=false; stillKey=''; still.classList.remove('on'); stillAB.forEach(d=>d.classList.remove('on')); }
+function stillCovers(){ return stillOn&&performance.now()-stillAt>900; }
+function stillHide(){ if(!stillKey) return; stillKey=''; stillOn=false; layers.forEach(l=>{ l.style.transition='opacity .2s'; l.classList.remove('on'); }); labelsEl.classList.remove('wait'); }
+function stillFill(l,ti,src,r){
+  const box=(x,y,w,h,u,ratio,shift)=>{ const d=document.createElement('div'), im=new Image(); d.className='pn'; Object.assign(d.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+    const ih=Math.max(h,(w+2*shift)/ratio); im.alt=''; im.src=u; Object.assign(im.style,{height:ih+'px',width:ih*ratio+'px',left:(w/2+shift)+'px',top:h/2+'px'}); d.appendChild(im); return d; };
+  Object.assign(l.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',background:getComputedStyle(document.body).background});
+  l.replaceChildren(...(isSplitT(ti)?panes().map((p,k)=>box(p.x,p.y,p.w,p.h,src[k],stepper?2:1500/560,0))
+    :[box(0,0,r.width,r.height,src[0],stepper?1.6:2.4,stepper?0:Math.min(r.width*0.14,230))]));
+}
 function stillUpdate(){
-  const now=performance.now();
-  if(Math.abs(tNow-lastT)>0.0004||view.yaw||view.pitch||view.zoom!==1||ptrs.size){ lastMoveAt=now; lastT=tNow; }
-  const ti=Math.round(tNow), r=canvas.getBoundingClientRect(), shift=stepper?0:Math.min(r.width*0.14,230), sp=isSplitT(ti);
-  const fits=sp||r.height*(stepper?1.6:2.4)>=r.width+2*shift+2;
-  if(!(curModel==='MH3'&&curColor==='9016'&&Math.abs(tNow-ti)<0.004&&!anim&&now-lastMoveAt>160&&fits)){ stillHide(); return; }
-  const key=(stepper?'m':'d')+ti+'|'+Math.round(r.width)+'x'+Math.round(r.height); if(key===stillKey) return;
-  stillHide(); stillKey=key;
-  stillLoad(ti).then(src=>{ if(stillKey!==key) return; stillOn=true;
-    if(sp) panes().forEach((pn,k)=>{ const d=stillAB[k]; Object.assign(d.style,{left:(r.left+pn.x)+'px',top:(r.top+pn.y)+'px',width:pn.w+'px',height:pn.h+'px'}); d.firstElementChild.src=src[k]; d.classList.add('on'); });
-    else { document.documentElement.style.setProperty('--stillShift',shift+'px'); still.src=src[0]; still.classList.add('on'); }
-  }).catch(()=>{});
-  const nx=TK[Math.min(LAST,activeSec+1)]; if(nx!==ti) stillLoad(nx).catch(()=>{});
+  const ti=TK[activeSec], moved=!isSplitT(ti)&&!!(view.yaw||view.pitch||view.zoom!==1);
+  if(!photoMode()||anim||ptrs.size>1||(moved&&!view.back)){ stillHide(); return; }
+  const r=canvas.getBoundingClientRect(), key=(stepper?'m':'d')+ti+'|'+[r.left,r.top,r.width,r.height].map(Math.round).join();
+  labelsEl.classList.toggle('wait',moved||!stillOn||key!==stillKey);
+  if(key===stillKey) return;
+  const same=stillKey.split('|')[0]===key.split('|')[0]; stillKey=key; stillOn=false;
+  stillLoad(ti).then(src=>{ if(stillKey!==key) return;
+    if(same){ stillFill(layers[stillTop],ti,src,r); layers[stillTop].classList.add('on'); }   // solo ha cambiado el tamaño
+    else { const old=layers[stillTop]; stillTop=1-stillTop; const l=layers[stillTop]; l.style.transition='none'; l.classList.remove('on'); stillFill(l,ti,src,r);
+      l.style.zIndex=1; old.style.zIndex=0; void l.offsetWidth; l.style.transition='opacity .55s ease'; l.classList.add('on');
+      setTimeout(()=>{ if(layers[stillTop]===l&&stillOn){ old.style.transition='none'; old.classList.remove('on'); } },650); }
+    stillOn=true; stillAt=performance.now();
+  }).catch(()=>{ if(stillKey===key){ stillBad.add(ti); stillHide(); } });
+  [1,2,-1].forEach(d=>{ const n=TK[activeSec+d]; if(n!==undefined&&n!==ti) stillLoad(n).catch(()=>{}); });
 }
 loop();
 </script>
