@@ -2342,6 +2342,7 @@ function update(t){
   camera.position.copy(camPos); camera.lookAt(camTgt);
   // pantalla partida mientras se inflan las bolsas
   S.split = t>13.02 && t<16.02;
+  if(window.stillSplit) S.split=window.stillSplit(S.split);
   S.sp = sub(p[14],0,.3)*(1-sub(p[17],0,.3));
   camTop.position.set(0,1.98,mobile?-1.5:-1.25); camTop.lookAt(0,1.9,0);
   camBot.position.set(0,0.34,mobile?-1.5:-1.25); camBot.lookAt(0,0.24,0);
@@ -2569,9 +2570,11 @@ function loop(){
 // Con la puerta de serie se va de foto a foto. El 3D solo aparece al girar o acercar la vista, al pulsar «ver movimiento»
 // y con los demás modelos y colores.
 const layers=[document.getElementById('still1'),document.getElementById('still2')], labelsEl=document.getElementById('labels');
-const STILL_V='5', stillSrc=(t,ab='')=>ASSET+'renders/'+(stepper?'m':'d')+'/s'+String(t).padStart(2,'0')+ab+'.webp?v='+STILL_V;
+const STILL_V='6', stillSrc=(t,ab='')=>ASSET+'renders/'+(stepper?'m':'d')+'/s'+String(t).padStart(2,'0')+ab+'.webp?v='+STILL_V;
 const isSplitT=t=>t>=14&&t<=16;
 let stillKey='', stillTop=0, stillAt=0, stillOn=false;
+// en ordenador la línea y los rótulos de la vista partida van con la foto que se está viendo
+window.stillSplit=d=>!stepper&&!clip&&stillKey?isSplitT(parseInt(stillKey.slice(1))):d;
 const stillBad=new Set(), stillCache=new Map();
 // en ordenador manda la animación con el scroll: sin fotos hasta que estén todos sus vídeos ("desk" en clips.json)
 function photoMode(){ return (stepper||!!CLIPS.desk)&&curModel==='MH3'&&curColor==='9016'&&!stillBad.has(TK[activeSec]); }
