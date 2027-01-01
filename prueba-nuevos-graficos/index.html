@@ -107,7 +107,8 @@ body{
 .swatches button[aria-pressed="true"]{border:2px solid var(--accent)}
 
 main{position:relative; z-index:2; pointer-events:none}
-.step{height:100vh; display:flex; align-items:center; padding-block:80px 40px; box-sizing:border-box}
+.step{min-height:100vh; box-sizing:border-box}
+.step .card{position:sticky}
 .card{
   pointer-events:auto; width:min(400px,100%); box-sizing:border-box; background:var(--surface);
   border:1px solid var(--line); border-radius:4px; padding:24px 24px 22px; box-shadow:var(--shadow);
@@ -2080,26 +2081,36 @@ addEventListener('resize',resize); resize();
 
 /* ---------- scroll ---------- */
 let tTarget=0, tNow=0;
-const scr={y:0,dir:1,hold:null,dest:0};
-function readScroll(){
-  // las secciones pueden medir distinto en el móvil
-  const y=scrollY; let i=0; if(Math.abs(y-scr.y)>=1){ scr.dir=y>scr.y?1:-1; scr.y=y; }
-  while(i<sections.length-1 && sections[i+1].offsetTop<=y) i++;
-  if(i>=sections.length-1){ scr.dest=sections.length-1; scr.hold=null; tTarget=TK[scr.dest]; activeSec=scr.dest; return; }
-  // leyendo la tarjeta la imagen está quieta; el movimiento va mientras entra la siguiente
-  const a=sections[i].offsetTop, b=sections[i+1].offsetTop, f=clamp((y-a)/Math.max(1,b-a),0,1), g=clamp((f-.15)/.65);
-  scr.dest=g<=0?i:g>=1||scr.dir>0?i+1:i;   // donde acaba si se para aquí: hacia delante bajando, hacia atrás subiendo
-  let p=i+g;
-  if(scr.hold!==null){ if(scr.dir>0?p>=scr.hold:p<=scr.hold) scr.hold=null; else p=scr.hold; }   // lo ya terminado no se rebobina ni se repite
-  const n=Math.min(sections.length-2,Math.floor(p)); tTarget=TK[n]+(TK[n+1]-TK[n])*(p-n); activeSec=scr.hold!==null?scr.hold:(g>0.5?i+1:i);
-  if(mobile && picker.classList.contains('open')) togglePicker(false);
+/* ritmo de cada paso, medido: [pantallas de scroll, estado de la animación en 60 tramos iguales de scroll].
+   Donde más se mueve la imagen, más scroll lleva: nada pasa de golpe */
+const PACE={"1":[1.65,[100,151,174,192,207,221,234,246,258,270,282,294,305,317,328,340,351,363,375,387,399,411,423,436,449,462,475,488,501,514,526,539,551,563,575,587,599,610,622,634,645,656,668,678,689,700,710,720,730,740,750,760,770,780,790,800,812,824,839,858,900]],"2":[1.18,[100,146,166,182,196,208,220,231,242,253,264,274,284,295,305,316,327,338,349,360,371,383,394,405,416,428,439,451,462,473,484,496,507,518,530,541,553,565,576,588,600,613,625,637,649,662,674,687,699,711,723,734,746,757,769,782,796,811,828,850,900]],"3":[2.0,[100,157,182,201,216,229,241,252,262,270,278,286,294,301,309,316,324,331,339,347,356,366,378,390,401,410,420,429,438,447,456,465,474,483,491,500,509,518,529,542,557,572,587,602,617,631,645,659,672,685,699,712,726,739,753,768,783,800,820,844,900]],"4":[1.2,[100,150,172,189,204,217,230,242,254,266,277,287,297,307,317,327,337,347,358,369,380,391,403,414,426,437,448,460,472,483,496,509,522,535,547,559,571,582,593,604,614,625,635,646,656,667,678,689,700,712,723,735,746,758,771,783,797,812,829,850,900]],"5":[1.45,[100,164,191,214,233,250,267,283,298,313,328,342,357,371,386,400,414,429,443,458,473,487,501,515,528,541,553,565,577,588,598,608,619,629,642,656,671,685,698,710,721,732,742,751,760,768,776,784,792,799,806,813,820,827,834,841,849,857,866,877,900]],"6":[0.97,[100,156,179,195,207,217,225,232,239,245,251,256,262,267,273,279,287,299,314,331,347,363,377,389,398,405,413,420,427,434,442,449,458,467,477,490,505,520,535,549,562,576,589,603,616,629,642,655,667,680,693,706,719,731,745,759,776,794,814,840,900]],"7":[2.07,[100,122,132,140,147,153,159,164,170,175,181,186,192,199,205,212,218,225,233,240,248,256,265,273,282,292,302,313,324,337,351,365,381,394,406,418,430,443,456,470,485,500,515,530,546,562,578,595,611,628,645,662,679,696,714,732,752,773,798,829,900]],"8":[1.48,[100,162,189,210,228,245,261,276,291,306,320,334,348,363,377,391,406,420,434,449,463,477,491,505,519,532,546,558,570,582,593,604,614,624,634,643,653,663,674,685,696,707,717,727,736,746,755,764,772,781,789,797,805,813,820,829,837,846,857,871,900]],"9":[1.58,[100,132,146,158,168,177,186,195,204,213,222,232,241,251,260,271,281,292,304,316,327,337,345,353,362,371,380,389,400,411,423,434,444,453,463,473,485,497,509,522,535,549,562,576,591,605,620,634,649,664,679,694,708,722,737,753,770,788,810,837,900]],"10":[1.9,[100,154,177,195,211,225,239,251,264,275,287,299,310,322,334,345,357,368,380,391,402,412,423,433,444,583,647,652,656,660,665,670,675,681,686,692,698,704,709,715,721,727,733,739,745,751,757,764,771,778,786,795,803,811,819,827,834,843,854,868,900]],"11":[0.97,[100,143,161,176,189,201,212,223,235,247,259,270,282,294,306,317,329,341,353,366,378,391,403,416,429,442,455,468,481,494,507,520,533,546,559,571,583,596,608,620,632,644,656,667,679,690,702,712,723,733,743,754,764,774,785,796,808,822,837,856,900]],"12":[0.8,[100,145,165,180,193,206,217,228,239,250,260,270,281,291,302,313,324,335,346,357,369,380,392,404,416,428,441,453,466,478,491,504,516,529,541,554,566,578,591,603,615,627,639,650,662,673,685,696,707,718,729,740,751,763,775,787,800,815,831,852,900]],"13":[1.07,[100,135,149,160,169,177,185,191,198,205,213,220,227,235,242,249,256,264,271,279,288,296,305,315,325,336,348,361,374,388,404,419,435,449,462,476,489,502,516,530,544,559,573,588,603,618,632,647,661,675,688,702,716,731,745,761,777,795,815,841,900]],"14":[1.2,[100,147,167,183,197,210,222,233,244,255,266,277,288,299,310,321,332,343,355,366,378,390,402,414,426,438,450,463,475,488,500,512,525,537,550,562,574,586,598,610,622,634,645,657,668,679,690,701,712,723,734,745,756,767,778,790,803,817,833,853,900]],"15":[1.9,[100,147,167,183,197,210,222,233,244,255,266,277,288,299,310,321,332,343,355,366,378,390,402,414,426,438,450,463,475,488,500,512,525,537,550,562,574,586,598,610,622,634,645,657,668,679,690,701,712,723,734,745,756,767,778,790,803,817,833,853,900]],"16":[1.4,[100,147,167,183,197,210,222,233,244,255,266,277,288,299,310,321,332,343,355,366,378,390,402,414,426,438,450,463,475,488,500,512,525,537,550,562,574,586,598,610,622,634,645,657,668,679,690,701,712,723,734,745,756,767,778,790,803,817,833,853,900]],"17":[1.34,[100,153,177,195,211,226,239,252,265,277,289,301,313,325,337,349,362,374,386,399,412,424,437,450,463,477,490,503,516,529,542,555,568,580,592,604,615,626,637,648,660,671,681,692,702,712,722,732,741,751,761,771,781,791,801,811,822,834,847,864,900]],"18":[0.94,[100,142,161,176,188,200,211,222,233,243,254,265,276,287,298,309,320,331,343,354,365,376,387,398,409,420,432,444,456,468,481,493,506,519,532,545,558,570,582,594,606,618,630,641,653,664,676,687,699,710,721,733,744,756,768,781,795,810,827,849,900]],"19":[1.5,[100,145,163,178,190,201,212,222,232,241,251,261,271,281,292,302,312,322,332,342,353,364,375,387,399,412,425,439,451,464,476,489,502,516,529,541,553,566,578,590,602,615,627,639,651,663,675,687,698,710,721,733,745,757,769,782,795,810,828,850,900]],"20":[1.32,[100,146,166,182,196,209,221,232,243,254,264,275,286,297,307,318,329,341,352,363,375,387,399,411,423,434,446,458,470,482,494,506,519,531,543,555,567,580,592,604,615,627,639,650,662,673,685,696,707,718,729,740,751,763,774,787,800,814,831,852,900]],"21":[1.42,[100,149,170,187,201,215,227,239,250,262,273,284,295,306,317,329,340,351,363,375,387,399,411,424,436,449,461,474,487,500,513,526,539,551,563,576,588,599,611,622,633,645,656,668,679,690,701,712,723,733,743,754,764,775,786,797,809,822,838,857,900]],"22":[2.2,[100,154,174,188,199,210,219,228,237,246,255,264,275,286,300,315,330,347,363,379,393,407,421,434,447,460,470,479,488,497,509,522,536,549,561,571,580,588,597,608,620,631,643,655,667,679,691,703,716,729,742,754,765,776,786,795,806,818,832,851,900]],"23":[2.2,[100,152,171,184,195,205,214,222,230,238,246,255,264,275,287,301,315,330,345,360,374,388,402,414,427,439,451,463,474,484,494,506,518,532,545,557,568,578,588,599,610,622,634,647,659,671,684,697,711,725,740,753,765,775,784,794,804,815,829,847,900]],"24":[2.2,[100,153,176,191,203,213,221,229,236,242,248,253,259,264,269,274,279,284,289,294,300,305,310,315,321,326,331,337,342,348,353,359,364,370,378,386,401,422,442,461,479,499,520,547,567,578,587,595,605,626,658,684,700,714,726,738,751,764,781,808,900]],"25":[1.24,[100,146,160,169,176,183,188,194,199,205,210,216,222,228,234,240,246,253,260,267,274,281,289,296,304,313,325,342,366,388,407,425,442,457,473,489,506,523,542,561,575,585,593,601,611,623,641,660,677,692,705,716,727,738,748,760,772,787,805,833,900]],"26":[1.18,[100,149,163,173,181,188,194,200,205,210,216,222,227,233,239,245,252,258,265,272,279,287,294,302,311,322,338,361,383,403,421,438,454,470,486,502,520,539,559,575,586,595,603,611,619,629,642,660,678,692,705,716,727,738,749,760,772,787,805,833,900]],"27":[2.6,[100,134,144,151,157,162,167,171,176,180,185,190,195,200,205,210,216,222,229,235,242,250,258,265,273,280,287,293,299,305,312,318,327,341,372,399,422,444,465,487,512,539,569,589,605,617,628,638,647,657,666,677,689,704,718,732,746,762,780,807,900]],"28":[1.26,[100,147,161,171,178,185,191,197,202,208,213,219,225,231,237,243,249,256,264,272,281,289,297,305,314,325,341,363,382,399,415,431,447,462,478,494,511,529,548,566,579,589,597,605,615,627,644,663,679,693,706,717,728,739,750,761,773,787,806,833,900]],"29":[1.19,[100,149,163,174,182,188,195,200,206,211,217,222,228,234,240,246,253,259,266,273,280,287,295,303,311,322,336,357,377,394,411,427,442,457,473,489,505,522,541,559,573,583,592,600,611,626,645,664,681,694,706,718,729,739,750,761,773,788,806,833,900]],"30":[1.92,[100,170,187,199,209,217,224,231,238,244,250,256,263,269,276,282,288,294,301,307,314,320,327,334,342,349,356,364,372,379,387,395,403,412,420,430,439,449,459,469,480,490,502,513,527,541,558,576,595,613,632,650,669,687,706,725,745,768,793,826,900]],"31":[1.4,[100,150,172,189,204,218,231,243,255,267,278,290,302,314,325,337,348,358,368,378,388,397,407,417,427,437,447,457,467,478,489,499,510,520,531,542,552,563,574,585,597,608,621,633,646,658,670,683,695,706,718,730,742,754,767,780,794,809,827,849,900]],"32":[5.5,[0,26,41,52,63,73,83,93,104,114,125,137,151,167,185,202,220,238,256,273,290,306,323,340,357,374,391,408,426,444,461,479,497,514,532,549,567,584,602,619,637,655,672,690,708,725,743,760,777,794,810,827,844,861,878,895,912,929,947,965,1000]]};
+function paceT(from,to,g){   // g 0..1 del recorrido → estado de la animación
+  const d=to-from; if(d===0) return to; if(d!==1||!PACE[to]) return from+d*smooth(g);
+  if(g<=0) return from; if(g>=1) return to; const k=PACE[to][1], x=clamp(g)*(k.length-1), n=Math.min(k.length-2,Math.floor(x)); return from+(k[n]+(k[n+1]-k[n])*(x-n))/1000; }
+const secLen=i=>i===0||TK[i]===TK[i-1]?0:TK[i]-TK[i-1]===1?PACE[TK[i]][0]:1.6;
+let secTop=[0], yNow=0, lastScrollSec=-1;
+// cada sección mide una pantalla más lo que dura su movimiento; la tarjeta se queda fija mientras tanto
+function layoutScroll(){
+  if(stepper){ sections.forEach(s=>{ s.style.height=''; const c=s.firstElementChild; c.style.top=c.style.marginTop=''; }); return; }
+  const vh=innerHeight, keep=activeSec, frac=secTop.length===sections.length&&secTop[1]?(scrollY-secTop[keep])/vh:0;
+  sections.forEach((s,i)=>{ const c=s.firstElementChild, h=c.offsetHeight, mid=Math.max(84,(vh-h)/2+20); s.style.height=Math.round(Math.max(vh,h+124)+secLen(i)*vh)+'px';
+    c.style.marginTop=mid+'px'; c.style.top=Math.min(mid,vh-h-40)+'px'; });
+  secTop=sections.map(s=>s.offsetTop); return keep&&frac?secTop[keep]+frac*vh:null;
 }
-let lastScrollSec=-1, scrollAt=0;
-function onScroll(){ if(!stepper){ scrollAt=performance.now(); readScroll(); if(activeSec!==lastScrollSec){ lastScrollSec=activeSec; anim=null; viewBack(); } } }
+const LEAD=.4, endY=i=>secTop[i]+Math.max(0,secLen(i)-.15)*innerHeight;   // el movimiento empieza cuando la tarjeta ya se lee
+function stateAt(y){
+  let i=0; while(i<sections.length-1&&secTop[i+1]-LEAD*innerHeight<=y) i++;
+  const a=secTop[i]-LEAD*innerHeight, b=endY(i); activeSec=i;
+  return i===0?TK[0]:paceT(TK[i-1],TK[i],clamp((y-a)/Math.max(1,b-a)));
+}
+function readScroll(){ tTarget=stateAt(scrollY); if(mobile && picker.classList.contains('open')) togglePicker(false); }
+let held=false;   // «ver movimiento» deja el paso terminado hasta que se vuelve a mover el scroll
+function onScroll(){ if(!stepper){ held=false; readScroll(); if(anim){ anim=null; } if(activeSec!==lastScrollSec){ lastScrollSec=activeSec; viewBack(); } } }
+function jumpTo(i){ const y=endY(i), far=Math.abs(i-activeSec)>1; window.scrollTo({top:y,behavior:far||reduced?'auto':'smooth'}); if(far){ yNow=y; anim=null; } }
 const picker=document.getElementById('picker'), pickToggle=document.getElementById('pickToggle');
 function togglePicker(open){ picker.classList.toggle('open',open); pickToggle.setAttribute('aria-expanded',String(open)); }
 pickToggle.addEventListener('click',()=>togglePicker(!picker.classList.contains('open')));
-addEventListener('scroll',onScroll,{passive:true}); readScroll(); tNow=tTarget;
+addEventListener('scroll',onScroll,{passive:true}); readScroll(); tNow=tTarget; yNow=scrollY;
 
 /* ---------- móvil: paso a paso con botones y gesto ---------- */
 const sheet=document.getElementById('sheet'), sheetBody=document.getElementById('sheetBody'), sheetProg=document.getElementById('sheetProg');
@@ -2118,17 +2129,16 @@ function fillSheet(i){
   replayBtn.disabled=i===0;
   nextBtn.textContent=i===0?'Empezar ›':(i===LAST?'Volver a empezar':'Siguiente ›');
 }
-const STEP_DUR={32:18000,21:4500,22:9000,23:9000,24:9000,25:9000,26:9000,27:9000,28:9000,29:9000,30:6000,31:8000,3:6000,4:7000,5:8000,6:8000,7:5000,8:7000,14:4500,15:7000,16:6000,19:7000};
 function animateTo(from,to,dur,linear){
   if(reduced||dur<=0){ anim=null; tTarget=tNow=to; return; }
   anim={from,to,start:performance.now(),dur,linear:!!linear};
 }
-const linStep=t=>t===32||(t>=24&&t<=29);
+const linStep=()=>true, stepDur=t=>Math.round(clamp((PACE[t]?PACE[t][0]:1)*3400,3000,20000));   // siguiente y «ver movimiento» llevan el mismo ritmo
 function goTo(i,instant){
   i=Math.max(0,Math.min(LAST,i));
   const to=TK[i], from=anim?tNow:TK[cur], d=Math.abs(to-from);
   if(instant||d<0.0005) animateTo(to,to,0);
-  else if(i===cur+1 && to===TK[cur]+1) animateTo(TK[cur],to,STEP_DUR[to]||2600,linStep(to));
+  else if(i===cur+1 && to===TK[cur]+1) animateTo(TK[cur],to,stepDur(to),linStep(to));
   else animateTo(from,to,Math.min(3000,900+350*d));
   if(i!==cur) viewBack();
   const next=!instant&&i===cur+1&&to!==TK[cur];
@@ -2138,7 +2148,7 @@ function goTo(i,instant){
 }
 prevBtn.addEventListener('click',()=>goTo(cur-1));
 nextBtn.addEventListener('click',()=>goTo(cur===LAST?0:cur+1));
-function playStep(){ const t=TK[activeSec]; if(t>0){ viewBack(); animateTo(t-1,t,STEP_DUR[t]||2600,linStep(t)); } }
+function playStep(){ const t=TK[activeSec]; if(t>0){ viewBack(); animateTo(t-1,t,stepDur(t),linStep(t)); } }
 replayBtn.addEventListener('click',playStep); document.getElementById('playBtn').addEventListener('click',playStep);
 addEventListener('keydown',e=>{
   if(!stepper) return;
@@ -2200,10 +2210,13 @@ function applyMode(){
   if(on===stepper) return;
   stepper=on; document.body.classList.toggle('stepper',on);
   if(on){ goTo(activeSec,true); syncSheetH(); }
-  else { anim=null; readScroll(); }
+  else { anim=null; layoutScroll(); readScroll(); }
+  if(stepper) layoutScroll();
   resize();
 }
 mqMobile.addEventListener('change',applyMode); applyMode();
+const relayout=()=>{ if(stepper) return; const y=layoutScroll(); if(y!==null){ window.scrollTo(0,y); yNow=y; } readScroll(); };
+addEventListener('resize',relayout); document.fonts?.ready.then(relayout);
 const intro=document.getElementById('intro'), introGo=document.getElementById('introGo');
 function closeIntro(){ intro.classList.add('gone'); intro.setAttribute('aria-hidden','true'); setTimeout(()=>{ intro.hidden=true; },500); }
 introGo.addEventListener('click',closeIntro);
@@ -2284,7 +2297,7 @@ function buildSteps(mode){
     const li=document.createElement('li'); const b=document.createElement('button');
     b.type='button'; b.id='rail-'+i; b.setAttribute('aria-label','Ir a: '+n);
     b.innerHTML=`<span>${n}</span><b></b>`;
-    b.addEventListener('click',()=>window.scrollTo({top:sections[i].offsetTop, behavior: reduced?'auto':'smooth'}));
+    b.addEventListener('click',()=>jumpTo(i));
     if(i>0 && PHASES[i]!==PHASES[i-1] || i===1){ const h=document.createElement('li'); h.className='rail-ph'; h.textContent=PHASES[i]; h.setAttribute('aria-hidden','true'); rail.appendChild(h); }
     li.appendChild(b); rail.appendChild(li); return b;
   });
@@ -2299,7 +2312,7 @@ function buildSteps(mode){
   document.getElementById('modeOut').textContent=MODE==='obra'?'Obra nueva':'Particular';
   document.querySelectorAll('[data-mode]').forEach(b=>{ if(b.tagName==='BUTTON') b.setAttribute('aria-pressed',String(b.dataset.mode===MODE)); });
   window.scrollTo(0,0); activeSec=0; cur=0;
-  if(stepper) goTo(0,true); else { readScroll(); tNow=tTarget; }
+  layoutScroll(); if(stepper) goTo(0,true); else { yNow=scrollY; readScroll(); tNow=tTarget; }
 }
 document.querySelectorAll('button[data-mode]').forEach(b=>b.addEventListener('click',()=>{ if(b.dataset.mode!==MODE) buildSteps(b.dataset.mode); }));
 // enlace directo a la versión de obra: ...?v=obra
@@ -2318,22 +2331,26 @@ function update(t){
   const p=[]; for(let i=0;i<33;i++) p[i]=i===0?1:P(t,i);
   S.p=p;
 
+  trimShims(p[24]+p[25]+p[26]+p[27]+p[28]+p[29],T/2+NERV-DF);   // antes que la cámara, que sigue a la cuña
   camPos.set(...KEYS[0][0]); camTgt.set(...KEYS[0][1]);
   for(let i=1;i<33;i++){ camPos.lerp(v3.set(...KEYS[i][0]),p[i]); camTgt.lerp(v3.set(...KEYS[i][1]),p[i]); }
+  // pasos 22 y 23: la cámara sube y baja con el taladro para que se vean los tres tornillos
+  for(const [pp,sd] of [[p[22],1],[p[23],-1]]){ const w=sub(pp,0,.14)*(1-sub(pp,.9,1)); if(w<.001) continue;
+    const ys=SHIMS.filter(k=>k[0]===sd).map(k=>k[1]), u=clamp(sub(pp,.12,.94)*3-.0,0,2.999), j=Math.floor(u), f=u-j, y=lerp(ys[Math.max(0,j-1)],ys[j],j?sub(f,0,.3):1), dy=(y-camTgt.y)*w*.8; camPos.y+=dy; camTgt.y+=dy; }
   { const zExt=T/2+NERV-DF;
     // paso 24: zoom al formón cortando cada cuña
-    const w24=sub(p[24],0.02,0.12)*(1-sub(p[30],0,0.35));
+    const w24=sub(p[24],0.02,0.3)*(1-sub(p[30],0,0.6));
     if(w24>0.001){
-      const sdF=shimFocus.x>=0?1:-1;
-      camPos.lerp(new THREE.Vector3(shimFocus.x-sdF*0.22,shimFocus.y+0.07,zExt-0.3),w24); camTgt.lerp(shimFocus,w24);
+      const sdF=clamp(shimFocus.x/(Wi/2),-1,1), away=1-sdF*sdF;   // al cruzar de un lado al otro se aleja un poco, sin saltos
+      camPos.lerp(new THREE.Vector3(shimFocus.x-sdF*0.22,shimFocus.y+0.07,zExt-0.3-away*0.9),w24); camTgt.lerp(shimFocus,w24);
     }
     // paso 27: recorrido de la unión obra-marco, de abajo de un lado, por arriba, hasta abajo del otro
-    const u27=clamp(t-31), w27=smooth(clamp(u27/0.1));
+    const u27=clamp(t-31), w27=smooth(clamp(u27/0.16));
     if(w27>0.001){
       const xj=Wf/2-0.012, yb=0.12, yt=Hf-0.02;
       const path=[[-xj,yb],[-xj,yt],[xj,yt],[xj,yb]];
       const L=[0]; for(let k=1;k<path.length;k++) L.push(L[k-1]+Math.hypot(path[k][0]-path[k-1][0],path[k][1]-path[k-1][1]));
-      const dist=clamp((u27-0.1)/0.88)*L[L.length-1];
+      const dist=clamp((u27-0.15)/0.83)*L[L.length-1];
       let k=1; while(k<path.length-1 && L[k]<dist) k++;
       const tt=(dist-L[k-1])/(L[k]-L[k-1]);
       const tx=lerp(path[k-1][0],path[k][0],tt), ty=lerp(path[k-1][1],path[k][1],tt);
@@ -2447,7 +2464,7 @@ function update(t){
       if(j===0) pos.y+=(1-sub(pp,0.08,0.2))*0.3;
       drill.position.copy(pos);
       drill.rotation.set(0,phase?Math.PI:0,0);
-      const spin=(f>0.42&&f<0.85)?performance.now()*0.05:0;
+      const spin=(f>0.42&&f<0.85)?f*70:0;
       drill.userData.spin.forEach(m=>{ m.rotation.set(0,0,Math.PI/2); m.rotateY(spin); });
       if(f>0.42&&f<0.85) list[j].userData.cross.rotation.y=f*30;
     } }
@@ -2472,7 +2489,7 @@ function update(t){
     b.pillow.scale.x=th;
     b.g.scale.z=-1; b.g.position.set(side*Wi/2-side*th/2, y, BAG_Z-lerp(0.7,0,p[13])-out*0.7);
     const on=side>0?S.pumpTop:S.pumpBot;
-    const pumping=on?Math.max(0,Math.sin(performance.now()*0.012+ph)):0;
+    const pumping=on?Math.max(0,Math.sin(t*75+ph)):0;
     b.bulb.scale.set(0.034*(1+pumping*0.18),0.05*(1-pumping*0.22),0.034*(1+pumping*0.18));
   });
 
@@ -2562,13 +2579,13 @@ function loop(){
   if(stepper||anim){
     if(anim){
       const k=clamp((now-anim.start)/anim.dur);
-      tTarget=tNow=lerp(anim.from,anim.to,anim.linear?k:easeIO(k));
-      if(k>=1) anim=null;
+      tTarget=tNow=anim.linear?paceT(anim.from,anim.to,k):lerp(anim.from,anim.to,easeIO(k));
+      if(k>=1){ anim=null; held=!stepper; }
     }
   } else {
-    if(now-scrollAt>380&&scr.hold===null){ scr.hold=scr.dest; activeSec=lastScrollSec=scr.dest; tTarget=TK[scr.dest]; }   // parado: la animación termina, sin volver atrás
-    tNow = reduced ? tTarget : tNow+(tTarget-tNow)*(1-Math.exp(-Math.min(dt,120)*0.0063));   // por tiempo: igual de rápido en un equipo lento
-    if(Math.abs(tTarget-tNow)<0.0005) tNow=tTarget;
+    // la animación va atada al scroll, adelante y atrás: si paras, se para; solo se suavizan los saltos de la rueda
+    yNow=reduced?scrollY:yNow+(scrollY-yNow)*(1-Math.exp(-Math.min(dt,120)*0.011)); if(Math.abs(scrollY-yNow)<.4) yNow=scrollY;
+    if(!held){ tNow=tTarget=stateAt(yNow); }
   }
   const sig=[tNow,view.yaw,view.pitch,view.zoom,view.back,W,H,activeSec,curModel,curColor].join();
   const moving=sig!==sigOld; if(moving){ sigOld=sig; wake(400); }
